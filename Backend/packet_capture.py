@@ -17,13 +17,25 @@ def resolve_interface(iface: str) -> str:
 
     # Dashboard dropdown may send "WiFi 2 (192.168.1.3)"
     iface = iface.split(" (")[0].strip()
+
+    # Npcap exposes loopback as a device path; show a stable, readable name
+    # in the dashboard while resolving it back to Scapy's device key here.
+    if iface.lower() in {"loopback", "npcap loopback adapter", "loopback pseudo-interface 1"}:
+        for key, info in IFACES.items():
+            if "loopback" in str(key).lower() or "loopback" in str(info.name).lower():
+                return str(key)
+        raise ValueError("Npcap loopback adapter is unavailable to Scapy")
+
     if iface in IFACES:
-        info = IFACES[iface]
-        return getattr(info, "network_name", None) or getattr(info, "name", None) or iface
+        return str(iface)
 
     for key, info in IFACES.items():
-        if info.name == iface or str(key) == iface:
-            return getattr(info, "network_name", None) or info.name or iface
+        if (
+            info.name == iface
+            or str(key) == iface
+            or getattr(info, "network_name", None) == iface
+        ):
+            return str(key)
 
     return iface
 
@@ -103,6 +115,11 @@ class PacketCapture:
             logger.warning("Packet capture already running.")
             return
         self.interface = resolve_interface(self.interface)
+        if self.interface not in IFACES:
+            raise ValueError(
+                f"Capture interface '{self.interface}' is not available to Scapy. "
+                f"Available interfaces: {', '.join(str(key) for key in IFACES)}"
+            )
         self.running = True
         self._consecutive_errors = 0
         self.thread = threading.Thread(target=self._capture_loop, daemon=True)
@@ -122,10 +139,19 @@ class PacketCapture:
     def get_interfaces(self) -> list:
         seen = set()
         result = []
-        for info in IFACES.values():
-            name = getattr(info, "name", None)
+        for key, info in IFACES.items():
+            raw_name = getattr(info, "name", None)
             ip = getattr(info, "ip", None)
-            if not name or name in seen or name.startswith("\\Device"):
+            if not raw_name:
+                continue
+            is_loopback = "loopback" in str(key).lower() or "loopback" in raw_name.lower()
+            if is_loopback:
+                name = "Loopback"
+            else:
+                name = getattr(info, "network_name", None) or raw_name
+                if name.startswith("\\Device"):
+                    continue
+            if name in seen:
                 continue
             if ip and ip != "0.0.0.0":
                 result.append(f"{name} ({ip})")

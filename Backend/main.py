@@ -424,7 +424,10 @@ def start_capture(
 ):
     packet_capture.interface = interface or settings.CAPTURE_INTERFACE
     packet_capture.bpf_filter = settings.CAPTURE_BPF_FILTER
-    packet_capture.start()
+    try:
+        packet_capture.start()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     pcap_watcher_service.start()
     return {
         "status": "started",

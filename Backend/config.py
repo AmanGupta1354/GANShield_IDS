@@ -25,7 +25,10 @@ class Settings(BaseSettings):
     FLOW_CSV_FILENAME: str = "flow_output.csv"
 
     # Packet Capture (Windows/Npcap: use Scapy-friendly name, not raw GUID)
-    CAPTURE_INTERFACE: str = "WiFi 2"
+    # Local development runs the dashboard and API on this machine, so the
+    # Npcap loopback device is the correct default. Select a physical adapter
+    # in the dashboard when capturing requests arriving from other machines.
+    CAPTURE_INTERFACE: str = "Loopback"
     CAPTURE_PCAP_DIR: str = str(BASE_DIR / "pcap_output")
 
     # Traffic scope: instead of sniffing the whole NIC, capture is scoped to
