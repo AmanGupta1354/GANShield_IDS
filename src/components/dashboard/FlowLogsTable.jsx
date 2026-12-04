@@ -1,219 +1,151 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Filter, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { fmtPct, fmtTime, na } from "@/lib/format";
 
-export default function FlowLogsTable({
-  logs,
-  selectedLogId,
-  onSelectLog,
-  loading,
-}) {
+const COLUMNS = ["ID", "Time", "Verdict", "Source", "Location", "Destination", "Confidence"];
+
+export default function FlowLogsTable({ logs, selectedLogId, onSelectLog, loading }) {
   const scrollRef = useRef(null);
   const rowRefs = useRef({});
   const [search, setSearch] = useState("");
   const [attacksOnly, setAttacksOnly] = useState(false);
 
-  const filteredLogs = useMemo(() => {
+  const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return logs.filter((row) => {
       if (attacksOnly && !row.is_attack) return false;
       if (!q) return true;
-      const haystack = [
-        row.id,
-        row.label,
-        row.src_ip,
-        row.dst_ip,
-        row.srcGeo?.label,
-        row.dstGeo?.label,
-      ]
-        .filter(Boolean)
+      return [row.id, row.label, row.src_ip, row.dst_ip, row.srcGeo?.label, row.dst_port]
+        .filter((v) => v != null)
         .join(" ")
-        .toLowerCase();
-      return haystack.includes(q);
+        .toLowerCase()
+        .includes(q);
     });
   }, [logs, search, attacksOnly]);
 
-  const stats = useMemo(() => {
-    const attacks = filteredLogs.filter((r) => r.is_attack).length;
-    return { total: filteredLogs.length, attacks, benign: filteredLogs.length - attacks };
-  }, [filteredLogs]);
+  const attackCount = useMemo(() => filtered.filter((r) => r.is_attack).length, [filtered]);
 
   useEffect(() => {
-    if (!selectedLogId || !rowRefs.current[selectedLogId] || !scrollRef.current) return;
     const row = rowRefs.current[selectedLogId];
-    const container = scrollRef.current;
-    const rowTop = row.offsetTop;
-    const rowBottom = rowTop + row.offsetHeight;
-    const viewTop = container.scrollTop;
-    const viewBottom = viewTop + container.clientHeight;
-    if (rowTop < viewTop || rowBottom > viewBottom) {
+    const box = scrollRef.current;
+    if (!row || !box) return;
+    const top = row.offsetTop;
+    if (top < box.scrollTop + 40 || top + row.offsetHeight > box.scrollTop + box.clientHeight) {
       row.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-  }, [selectedLogId, filteredLogs]);
+  }, [selectedLogId]);
+
+  const clearFilters = () => {
+    setSearch("");
+    setAttacksOnly(false);
+  };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="shrink-0 border-b border-border bg-muted/20 px-3 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Flow Logs
-            </h2>
-            <p className="mt-0.5 text-[10px] text-muted-foreground">
-              {loading
-                ? "Loading…"
-                : `${stats.total} shown · ${stats.attacks} attacks · ${stats.benign} benign`}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filter IP, label…"
-                className="w-36 rounded-md border border-border bg-background py-1 pl-7 pr-7 text-[10px] text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none md:w-44"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setAttacksOnly((v) => !v)}
-              className={`flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] transition-colors ${
-                attacksOnly
-                  ? "border-rose-500/40 bg-rose-500/10 text-rose-400"
-                  : "border-border bg-background text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Filter className="h-3 w-3" />
-              Attacks
-            </button>
-          </div>
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <div>
+          <h2 className="text-[0.9375rem] font-bold">Flow log</h2>
+          <p className="num text-sm text-ink-muted">
+            {loading ? "Loading…" : `${filtered.length.toLocaleString()} shown, ${attackCount.toLocaleString()} attacks`}
+          </p>
         </div>
-      </div>
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search IP, port, verdict"
+              aria-label="Search flows"
+              className="field h-9 w-64 pl-9 pr-8 text-sm"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-faint hover:text-ink"
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+          <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line px-3 text-sm">
+            <input
+              type="checkbox"
+              checked={attacksOnly}
+              onChange={(e) => setAttacksOnly(e.target.checked)}
+              className="accent-[var(--danger)]"
+            />
+            Attacks only
+          </label>
+        </div>
+      </header>
 
-      <div ref={scrollRef} className="dashboard-scroll min-h-0 flex-1 overflow-auto">
-        <table className="w-full min-w-[960px] border-collapse text-left text-[11px]">
-          <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur-sm">
-            <tr className="text-muted-foreground">
-              <th className="whitespace-nowrap border-b border-border px-2 py-1.5 font-semibold uppercase tracking-wider">ID</th>
-              <th className="whitespace-nowrap border-b border-border px-2 py-1.5 font-semibold uppercase tracking-wider">Time</th>
-              <th className="whitespace-nowrap border-b border-border px-2 py-1.5 font-semibold uppercase tracking-wider">Vector</th>
-              <th className="whitespace-nowrap border-b border-border px-2 py-1.5 font-semibold uppercase tracking-wider">Source</th>
-              <th className="whitespace-nowrap border-b border-border px-2 py-1.5 font-semibold uppercase tracking-wider">Location</th>
-              <th className="whitespace-nowrap border-b border-border px-2 py-1.5 font-semibold uppercase tracking-wider">Destination</th>
-              <th className="whitespace-nowrap border-b border-border px-2 py-1.5 font-semibold uppercase tracking-wider">Status</th>
-              <th className="whitespace-nowrap border-b border-border px-2 py-1.5 font-semibold uppercase tracking-wider">Conf</th>
+      <div ref={scrollRef} className="scroll-thin min-h-0 flex-1 overflow-auto">
+        <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+          <thead className="sticky top-0 z-10 bg-surface">
+            <tr>
+              {COLUMNS.map((c) => (
+                <th key={c} scope="col" className="whitespace-nowrap border-b border-line px-4 py-2.5 font-semibold text-ink-muted">
+                  {c}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
-            {filteredLogs.length > 0 ? (
-              filteredLogs.map((row, idx) => {
-                const isSelected = row.id === selectedLogId;
-                const locationLabel = row.srcGeo
-                  ? row.srcGeo.label
-                  : row.src_ip
-                    ? "Resolving…"
-                    : "N/A";
-                const isMappable =
-                  row.srcGeo?.lat != null && !row.srcGeo?.is_private;
-
+            {filtered.length > 0 ? (
+              filtered.map((row) => {
+                const selected = row.id === selectedLogId;
+                const location = row.srcGeo ? row.srcGeo.label : row.src_ip ? "Looking up…" : "N/A";
                 return (
                   <tr
                     key={row.id}
-                    ref={(el) => {
-                      rowRefs.current[row.id] = el;
-                    }}
-                    onClick={() => onSelectLog(isSelected ? null : row.id)}
-                    className={`cursor-pointer border-b border-border/30 transition-colors ${
-                      idx % 2 === 0 ? "bg-transparent" : "bg-muted/5"
-                    } ${
-                      isSelected
-                        ? "bg-primary/10 !border-l-2 !border-l-primary"
-                        : "hover:bg-muted/25"
+                    ref={(el) => (rowRefs.current[row.id] = el)}
+                    onClick={() => onSelectLog(selected ? null : row.id)}
+                    aria-selected={selected}
+                    className={`cursor-pointer border-b border-line transition-colors ${
+                      selected ? "bg-signal-wash" : "hover:bg-surface-2"
                     }`}
                   >
-                    <td className="whitespace-nowrap px-2 py-1.5">
-                      <span className="font-mono text-cyan-400">#{row.id}</span>
-                      {isMappable && (
-                        <span
-                          className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-primary"
-                          title="On map"
-                        />
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-1.5 text-muted-foreground">
-                      {fmtTime(row.timestamp)}
-                    </td>
-                    <td
-                      className={`max-w-[140px] truncate px-2 py-1.5 font-medium ${
-                        row.is_attack ? "text-rose-400" : "text-emerald-400"
-                      }`}
-                      title={row.label}
-                    >
-                      {na(row.label)}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-1.5 font-mono text-muted-foreground">
-                      {na(row.src_ip)}
-                    </td>
-                    <td
-                      className="max-w-[120px] truncate px-2 py-1.5 text-muted-foreground"
-                      title={locationLabel}
-                    >
-                      {locationLabel}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-1.5 font-mono text-muted-foreground">
-                      {na(row.dst_ip)}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-1.5">
+                    <td className="num whitespace-nowrap px-4 py-2 text-ink-faint">{row.id}</td>
+                    <td className="num whitespace-nowrap px-4 py-2 text-ink-muted">{fmtTime(row.timestamp)}</td>
+                    <td className="max-w-[220px] px-4 py-2">
                       <span
-                        className={`rounded-sm border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
-                          row.is_attack
-                            ? "border-rose-500/25 bg-rose-500/10 text-rose-500"
-                            : "border-emerald-500/25 bg-emerald-500/10 text-emerald-500"
+                        className={`inline-flex max-w-full items-center gap-2 rounded-md px-2 py-0.5 font-semibold ${
+                          row.is_attack ? "bg-danger-wash text-danger" : "bg-safe-wash text-safe"
                         }`}
+                        title={row.label}
                       >
-                        {row.is_attack ? "Attack" : "Benign"}
+                        <span className="truncate">{na(row.label)}</span>
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-2 py-1.5 font-mono text-primary/90">
-                      {row.confidence != null ? fmtPct(row.confidence) : "N/A"}
+                    <td className="num whitespace-nowrap px-4 py-2">
+                      {na(row.src_ip)}
+                      <span className="text-ink-faint">:{row.src_port ?? "?"}</span>
                     </td>
+                    <td className="max-w-[160px] truncate px-4 py-2 text-ink-muted" title={location}>{location}</td>
+                    <td className="num whitespace-nowrap px-4 py-2">
+                      {na(row.dst_ip)}
+                      <span className="text-ink-faint">:{row.dst_port ?? "?"}</span>
+                    </td>
+                    <td className="num whitespace-nowrap px-4 py-2">{row.confidence != null ? fmtPct(row.confidence) : "N/A"}</td>
                   </tr>
                 );
               })
             ) : (
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
+                <td colSpan={COLUMNS.length} className="px-4 py-14 text-center text-ink-muted">
                   {loading ? (
-                    "Connecting to backend…"
+                    "Connecting to the backend…"
                   ) : logs.length === 0 ? (
-                    "No flow logs yet. Start capture to collect traffic."
+                    "No flows yet. Start capture to begin collecting traffic."
                   ) : (
-                    <span>
-                      No rows match your filter.{" "}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSearch("");
-                          setAttacksOnly(false);
-                        }}
-                        className="text-primary underline-offset-2 hover:underline"
-                      >
-                        Clear filters
-                      </button>
-                    </span>
+                    <>
+                      No flows match these filters.{" "}
+                      <button type="button" onClick={clearFilters} className="link">Clear filters</button>
+                    </>
                   )}
                 </td>
               </tr>

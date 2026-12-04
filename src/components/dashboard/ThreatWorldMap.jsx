@@ -1,64 +1,39 @@
 import { useEffect, useMemo, useState } from "react";
-import { Crosshair, Loader2, MapPin, Maximize, Minimize } from "lucide-react";
+import { Loader2, Maximize, Minimize } from "lucide-react";
 import { MapContainer, TileLayer, Marker, Polyline, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
+import { useTheme } from "@/lib/theme";
 
 const DEFAULT_POSITION = [0, 18];
 const DEFAULT_ZOOM = 2;
 
 // Custom icons using standard HTML/CSS for attacks and benign traffic
-const createPulsingIcon = (color, size, isSelected, isRelated) => {
-  const markerSize = isSelected ? 24 : isRelated ? 16 : 12;
+const ATTACK = "var(--danger)";
+const BENIGN = "var(--safe)";
+
+const createMarkerIcon = (color, isSelected, isRelated) => {
+  const size = isSelected ? 22 : isRelated ? 14 : 10;
   return L.divIcon({
-    className: "custom-leaflet-icon",
+    className: "map-marker",
     html: `
-      <div style="position: relative; width: ${markerSize}px; height: ${markerSize}px; display: flex; align-items: center; justify-content: center;">
-        ${
-          isSelected
-            ? `<div style="position: absolute; width: 100%; height: 100%; border-radius: 50%; border: 2px solid ${color}; animation: pulse 1.8s infinite;"></div>`
-            : ""
-        }
-        <div style="width: ${isSelected || isRelated ? "100%" : "70%"}; height: ${isSelected || isRelated ? "100%" : "70%"}; border-radius: 50%; background-color: ${color}; border: ${isSelected ? "2px solid #fff" : "1px solid #0a0f18"}; box-shadow: ${isSelected ? `0 0 8px ${color}` : "none"}; opacity: ${isSelected || isRelated ? 1 : 0.8};"></div>
-      </div>
-      <style>
-        @keyframes pulse {
-          0% { transform: scale(0.8); opacity: 0.8; }
-          100% { transform: scale(2.5); opacity: 0; }
-        }
-        .custom-leaflet-icon { background: none; border: none; }
-      </style>
-    `,
-    iconSize: [markerSize, markerSize],
-    iconAnchor: [markerSize / 2, markerSize / 2],
+      <div style="position:relative;width:${size}px;height:${size}px;">
+        ${isSelected ? `<div style="position:absolute;inset:0;border-radius:50%;border:2px solid ${color};animation:marker-pulse 1.8s infinite;"></div>` : ""}
+        <div style="position:absolute;inset:0;border-radius:50%;background:${color};border:2px solid var(--surface);opacity:${isSelected || isRelated ? 1 : 0.85};"></div>
+      </div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
   });
 };
 
 function MapTooltip({ log, geo, x, y }) {
   if (!log) return null;
   return (
-    <div
-      className="pointer-events-none fixed z-[10000] max-w-xs rounded-lg border border-primary/30 bg-card/95 px-3 py-2.5 text-xs shadow-2xl backdrop-blur-md"
-      style={{ left: x + 14, top: y + 14 }}
-    >
-      <div className="flex items-center gap-2">
-        <span className="font-mono text-[10px] text-cyan-400">#{log.id}</span>
-        <span
-          className={`rounded-sm border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
-            log.is_attack
-              ? "border-rose-500/30 bg-rose-500/15 text-rose-400"
-              : "border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
-          }`}
-        >
-          {log.is_attack ? "Attack" : "Benign"}
-        </span>
-      </div>
-      <p className="mt-1.5 font-semibold text-foreground">{log.label}</p>
-      <p className="mt-1 text-muted-foreground">{geo?.label || "Local / Private"}</p>
-      <p className="font-mono text-[10px] text-muted-foreground">
-        {log.src_ip} → {log.dst_ip || "N/A"}
-      </p>
-      <p className="mt-1.5 text-primary">{(log.confidence * 100).toFixed(1)}% confidence</p>
+    <div className="panel pointer-events-none fixed z-[10000] max-w-xs px-3 py-2.5 text-sm" style={{ left: x + 14, top: y + 14 }}>
+      <p className={`font-semibold ${log.is_attack ? "text-danger" : "text-safe"}`}>{log.label}</p>
+      <p className="mt-0.5 text-ink-muted">{geo?.label || "Local / private"}</p>
+      <p className="num text-ink-muted">{log.src_ip} to {log.dst_ip || "N/A"}</p>
+      <p className="num mt-1">{(log.confidence * 100).toFixed(1)}% confidence</p>
     </div>
   );
 }
@@ -166,105 +141,61 @@ export default function ThreatWorldMap({
     return ids;
   }, [logs, selectedLog]);
 
-  return (
-    <div 
-      className="group/map relative h-full w-full min-h-0 overflow-hidden rounded-lg border border-border bg-[#070d18] shadow-inner"
-    >
-      <div className="absolute left-3 top-3 z-[1000] flex max-w-[200px] flex-col gap-2">
-        <div className="rounded-md border border-border/60 bg-card/90 px-3 py-2 text-[10px] uppercase tracking-wider text-muted-foreground shadow-lg backdrop-blur-md">
-          <div className="flex items-center gap-1.5 text-foreground">
-            <MapPin className="h-3 w-3 text-primary" />
-            <p className="font-semibold">Threat Geography</p>
-          </div>
-          <p className="mt-1.5">
-            {geoLoading ? (
-              <span className="inline-flex items-center gap-1.5 normal-case">
-                <Loader2 className="h-3 w-3 animate-spin text-primary" />
-                Resolving IPs…
-              </span>
-            ) : (
-              <span className="normal-case">
-                <span className="text-foreground">{mappable.length}</span> mapped
-                <span className="text-muted-foreground"> / {logs.length} logs</span>
-              </span>
-            )}
-          </p>
-          <p className="mt-1 text-[9px] normal-case text-muted-foreground">
-            Scroll · drag · click marker or row
-          </p>
-        </div>
+  const { theme } = useTheme();
 
-        <div className="rounded-md border border-border/50 bg-card/80 px-2.5 py-2 text-[9px] backdrop-blur-md">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-rose-500 shadow-[0_0_6px_#f43f5e]" />
-            <span className="text-muted-foreground">Attack ({attackCount})</span>
-          </div>
-          <div className="mt-1.5 flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_6px_#10b981]" />
-            <span className="text-muted-foreground">Benign ({mappable.length - attackCount})</span>
-          </div>
+  return (
+    <div className={`relative h-full min-h-0 w-full overflow-hidden map-${theme}`}>
+      <div className="panel absolute left-3 top-3 z-[1000] px-3 py-2 text-sm">
+        <p className="font-bold">Traffic sources</p>
+        <p className="num mt-0.5 text-ink-muted">
+          {geoLoading ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Loader2 size={13} className="animate-spin" /> Looking up addresses…
+            </span>
+          ) : (
+            `${mappable.length} of ${logs.length} flows mapped`
+          )}
+        </p>
+        <div className="mt-2 flex gap-4 text-ink-muted">
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-danger" />Attack {attackCount}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-safe" />Benign {mappable.length - attackCount}</span>
         </div>
       </div>
 
-      <div className="absolute right-3 top-3 z-[1000] flex gap-1.5 flex-wrap justify-end">
+      <div className="absolute right-3 top-3 z-[1000] flex gap-2">
+        {selectedLog && (
+          <button type="button" onClick={() => onSelectLog(null)} className="btn btn-sm btn-ghost bg-surface">
+            Clear selection
+          </button>
+        )}
         {onToggleExpand && (
           <button
             type="button"
             onClick={onToggleExpand}
-            className="rounded-md border border-border/60 bg-card/90 p-1.5 text-muted-foreground backdrop-blur-md transition-colors hover:border-primary/40 hover:text-primary"
-            title={isExpanded ? "Collapse map" : "Expand map"}
+            className="btn btn-sm btn-ghost w-[2.125rem] bg-surface px-0"
+            aria-label={isExpanded ? "Exit full screen" : "Full screen map"}
+            title={isExpanded ? "Exit full screen" : "Full screen map"}
           >
-            {isExpanded ? <Minimize className="h-3.5 w-3.5" /> : <Maximize className="h-3.5 w-3.5" />}
-          </button>
-        )}
-        {selectedLog && (
-          <button
-            type="button"
-            onClick={() => onSelectLog(null)}
-            className="rounded-md border border-primary/30 bg-primary/10 px-2 py-1.5 text-[10px] text-primary backdrop-blur-md"
-          >
-            Clear
+            {isExpanded ? <Minimize size={15} /> : <Maximize size={15} />}
           </button>
         )}
       </div>
 
-      <MapContainer
-        center={DEFAULT_POSITION}
-        zoom={DEFAULT_ZOOM}
-        minZoom={2}
-        className="h-full w-full [&_.leaflet-control-zoom]:border-border/60 [&_.leaflet-control-zoom]:!bg-card/90 [&_.leaflet-control-zoom-in]:!bg-transparent [&_.leaflet-control-zoom-in]:!text-muted-foreground hover:[&_.leaflet-control-zoom-in]:!text-primary [&_.leaflet-control-zoom-out]:!bg-transparent [&_.leaflet-control-zoom-out]:!text-muted-foreground hover:[&_.leaflet-control-zoom-out]:!text-primary [&_.leaflet-control-zoom]:backdrop-blur-md"
-        style={{ background: "#070d18" }}
-        zoomControl={true}
-      >
+      <MapContainer center={DEFAULT_POSITION} zoom={DEFAULT_ZOOM} minZoom={2} className="h-full w-full" zoomControl={false} worldCopyJump>
         <MapResizer />
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
-
         <MapController selectedLog={selectedLog} defaultCenter={DEFAULT_POSITION} defaultZoom={DEFAULT_ZOOM} />
-
-        {connectionLine && (
-          <Polyline
-            positions={connectionLine}
-            color="#e78a53"
-            weight={2}
-            opacity={0.8}
-            dashArray="5, 10"
-          />
-        )}
-
+        {connectionLine && <Polyline positions={connectionLine} color="#e2b33d" weight={2} opacity={0.9} dashArray="5, 8" />}
         {mappable.map((log) => {
           const isSelected = log.id === selectedLogId;
-          const isRelated = relatedIds.has(log.id);
-          const isAttack = log.is_attack;
-          const color = isAttack ? "#f43f5e" : "#10b981";
-
           return (
             <Marker
               key={log.id}
               position={[log.srcGeo.lat, log.srcGeo.lon]}
-              icon={createPulsingIcon(color, 16, isSelected, isRelated)}
+              icon={createMarkerIcon(log.is_attack ? ATTACK : BENIGN, isSelected, relatedIds.has(log.id))}
               eventHandlers={{
                 click: () => onSelectLog(isSelected ? null : log.id),
                 mouseover: (e) => {
@@ -282,15 +213,11 @@ export default function ThreatWorldMap({
       <MapTooltip log={hovered} geo={hovered?.srcGeo} x={tooltipPos.x} y={tooltipPos.y} />
 
       {!geoLoading && mappable.length === 0 && (
-        <div className="absolute inset-0 z-[1000] pointer-events-none flex flex-col items-center justify-center gap-3 p-6 text-center">
-          <div className="rounded-full border border-border/60 bg-card/60 p-4 backdrop-blur-sm">
-            <Crosshair className="h-8 w-8 text-muted-foreground/60" />
-          </div>
-          <div className="max-w-xs text-xs text-muted-foreground bg-card/80 p-2 rounded-lg backdrop-blur-md">
-            <p className="font-medium text-foreground/80">No public IPs on the map</p>
-            <p className="mt-1">
-              Local and private traffic is listed in the table below as{" "}
-              <span className="text-primary">Local / Private</span>.
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 z-[1000] flex justify-center px-4">
+          <div className="panel max-w-md px-4 py-3 text-center text-sm">
+            <p className="font-semibold">No public addresses to map yet</p>
+            <p className="mt-1 text-ink-muted">
+              Traffic from this machine or your local network is private, so it is listed in the flow log instead.
             </p>
           </div>
         </div>

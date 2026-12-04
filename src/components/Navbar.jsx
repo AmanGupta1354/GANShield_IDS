@@ -1,198 +1,133 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ShieldCheck, Menu, X, LogOut, LayoutDashboard, ChevronDown } from 'lucide-react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Menu, Moon, Sun, X } from "lucide-react";
+import { Wordmark } from "./Logo";
+import { useTheme } from "@/lib/theme";
+import { logoutUser } from "@/services/api";
+
+const PUBLIC_LINKS = [
+  { name: "Features", to: "/#features" },
+  { name: "How it works", to: "/how-it-works" },
+  { name: "About", to: "/about" },
+];
+
+export function ThemeToggle() {
+  const { theme, toggleTheme } = useTheme();
+  const next = theme === "dark" ? "light" : "dark";
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      className="grid h-9 w-9 place-items-center rounded-lg border border-line text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
+      aria-label={`Switch to ${next} theme`}
+      title={`Switch to ${next} theme`}
+    >
+      {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+    </button>
+  );
+}
 
 export const Navbar = () => {
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [isScrolled, setIsScrolled] = useState(false);
-    const [isLoggedIn, setIsLoggedIn] = useState(false);
-    const navigate = useNavigate();
-    const location = useLocation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // The mobile menu belongs to the page it was opened on, so it closes itself on navigation.
+  const [openOn, setOpenOn] = useState(null);
+  const open = openOn === location.pathname + location.hash;
+  const setOpen = (fn) => setOpenOn(fn(open) ? location.pathname + location.hash : null);
+  // Re-read on every render; the component re-renders on each route change.
+  const loggedIn = !!localStorage.getItem("ganshield_token");
 
-    const isDashboard = location.pathname === '/dashboard';
+  const signOut = () => {
+    logoutUser();
+    navigate("/");
+  };
 
-    useEffect(() => {
-        const checkAuth = () => {
-            const token = localStorage.getItem('ganshield_token');
-            setIsLoggedIn(!!token);
-        };
-        checkAuth();
-        window.addEventListener('storage', checkAuth);
-        return () => window.removeEventListener('storage', checkAuth);
-    }, [location.pathname]);
+  const linkClass = ({ isActive }) =>
+    `rounded-md px-3 py-2 text-[0.9375rem] transition-colors ${
+      isActive ? "text-ink" : "text-ink-muted hover:text-ink"
+    }`;
 
-    useEffect(() => {
-        const onScroll = () => setIsScrolled(window.scrollY > 20);
-        window.addEventListener('scroll', onScroll, { passive: true });
-        return () => window.removeEventListener('scroll', onScroll);
-    }, []);
+  return (
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-bg/85 backdrop-blur-md">
+      <nav className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 md:px-8">
+        <Link to={loggedIn ? "/dashboard" : "/"} aria-label="GANShield home" className="text-ink">
+          <Wordmark />
+        </Link>
 
-    const handleLogout = () => {
-        localStorage.removeItem('ganshield_token');
-        setIsLoggedIn(false);
-        navigate('/');
-        setIsMenuOpen(false);
-    };
+        <div className="hidden items-center gap-1 md:flex">
+          {PUBLIC_LINKS.map((l) =>
+            l.to.includes("#") ? (
+              <Link key={l.name} to={l.to} className="rounded-md px-3 py-2 text-[0.9375rem] text-ink-muted transition-colors hover:text-ink">
+                {l.name}
+              </Link>
+            ) : (
+              <NavLink key={l.name} to={l.to} className={linkClass}>
+                {l.name}
+              </NavLink>
+            )
+          )}
+          <span className="mx-2 h-5 w-px bg-line" />
+          <ThemeToggle />
+          {loggedIn ? (
+            <>
+              <NavLink to="/dashboard" className={linkClass}>
+                Dashboard
+              </NavLink>
+              <button type="button" onClick={signOut} className="btn btn-sm btn-ghost ml-1">
+                Sign out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/auth" className="rounded-md px-3 py-2 text-[0.9375rem] text-ink-muted transition-colors hover:text-ink">
+                Sign in
+              </Link>
+              <Link to="/auth?mode=signup" className="btn btn-sm btn-primary ml-1">
+                Create account
+              </Link>
+            </>
+          )}
+        </div>
 
-    const publicLinks = [
-        { name: 'Features', path: '/#features' },
-        { name: 'How It Works', path: '/how-it-works' },
-        { name: 'About', path: '/about' },
-    ];
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle />
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            className="grid h-9 w-9 place-items-center rounded-lg border border-line text-ink"
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+          >
+            {open ? <X size={18} /> : <Menu size={18} />}
+          </button>
+        </div>
+      </nav>
 
-    return (
-        <motion.nav
-            initial={{ y: -80, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ duration: 0.5, type: 'spring', stiffness: 100, damping: 20 }}
-            className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-                isScrolled || isDashboard
-                    ? 'bg-background/80 backdrop-blur-xl border-b border-border/60 shadow-lg shadow-black/20'
-                    : 'bg-transparent'
-            }`}
-        >
-            <div className="w-full px-4 md:px-8 lg:px-12 h-16 flex items-center justify-between">
-                {/* Logo */}
-                <Link
-                    to={isLoggedIn ? '/dashboard' : '/'}
-                    className="flex items-center gap-2.5 group"
-                >
-                    <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-                        <ShieldCheck className="text-primary w-4.5 h-4.5" size={18} />
-                    </div>
-                    <span className="text-base font-bold font-mono tracking-widest text-primary">
-                        GANSHIELD
-                    </span>
-                    <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider bg-primary/10 text-primary border border-primary/20">
-                        IDS
-                    </span>
-                </Link>
-
-                {/* Desktop Nav */}
-                <div className="hidden md:flex items-center gap-1">
-                    {isLoggedIn ? (
-                        /* Authenticated nav */
-                        <>
-                            <Link
-                                to="/dashboard"
-                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                                    isDashboard
-                                        ? 'bg-primary/10 text-primary border border-primary/20'
-                                        : 'text-muted-foreground hover:text-foreground hover:bg-card'
-                                }`}
-                            >
-                                <LayoutDashboard size={15} />
-                                Dashboard
-                            </Link>
-                            <div className="w-px h-5 bg-border mx-2" />
-                            <button
-                                onClick={handleLogout}
-                                className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-rose-400 hover:bg-rose-500/10 transition-all"
-                            >
-                                <LogOut size={15} />
-                                Sign Out
-                            </button>
-                        </>
-                    ) : (
-                        /* Public nav */
-                        <>
-                            {publicLinks.map(link => (
-                                <Link
-                                    key={link.name}
-                                    to={link.path}
-                                    className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-card/50"
-                                >
-                                    {link.name}
-                                </Link>
-                            ))}
-                            <div className="w-px h-5 bg-border mx-2" />
-                            <Link to="/auth">
-                                <button className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-card/50">
-                                    Sign In
-                                </button>
-                            </Link>
-                            <Link to="/auth">
-                                <motion.button
-                                    whileHover={{ scale: 1.03 }}
-                                    whileTap={{ scale: 0.97 }}
-                                    className="ml-1 px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-bold hover:opacity-90 transition-opacity shadow-lg shadow-primary/20"
-                                >
-                                    Get Started
-                                </motion.button>
-                            </Link>
-                        </>
-                    )}
-                </div>
-
-                {/* Mobile toggle */}
-                <button
-                    onClick={() => setIsMenuOpen(!isMenuOpen)}
-                    className="md:hidden p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-card/50 transition-colors"
-                    aria-label="Toggle menu"
-                >
-                    {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
+      {open && (
+        <div className="border-t border-line bg-bg px-4 py-3 md:hidden">
+          <div className="flex flex-col">
+            {PUBLIC_LINKS.map((l) => (
+              <Link key={l.name} to={l.to} className="rounded-md px-2 py-3 text-ink-muted hover:text-ink">
+                {l.name}
+              </Link>
+            ))}
+            <span className="my-2 h-px bg-line" />
+            {loggedIn ? (
+              <>
+                <Link to="/dashboard" className="rounded-md px-2 py-3 text-ink">Dashboard</Link>
+                <button type="button" onClick={signOut} className="rounded-md px-2 py-3 text-left text-danger">
+                  Sign out
                 </button>
-            </div>
-
-            {/* Mobile menu */}
-            <AnimatePresence>
-                {isMenuOpen && (
-                    <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="md:hidden border-t border-border bg-background/95 backdrop-blur-xl overflow-hidden"
-                    >
-                        <div className="px-4 py-4 flex flex-col gap-1">
-                            {isLoggedIn ? (
-                                <>
-                                    <Link
-                                        to="/dashboard"
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-foreground hover:bg-card transition-colors"
-                                    >
-                                        <LayoutDashboard size={16} className="text-primary" />
-                                        Dashboard
-                                    </Link>
-                                    <button
-                                        onClick={handleLogout}
-                                        className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-rose-400 hover:bg-rose-500/10 transition-colors text-left"
-                                    >
-                                        <LogOut size={16} />
-                                        Sign Out
-                                    </button>
-                                </>
-                            ) : (
-                                <>
-                                    {publicLinks.map(link => (
-                                        <Link
-                                            key={link.name}
-                                            to={link.path}
-                                            onClick={() => setIsMenuOpen(false)}
-                                            className="px-4 py-3 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors"
-                                        >
-                                            {link.name}
-                                        </Link>
-                                    ))}
-                                    <div className="h-px bg-border my-2" />
-                                    <Link to="/auth" onClick={() => setIsMenuOpen(false)}>
-                                        <button className="w-full px-4 py-3 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors text-left">
-                                            Sign In
-                                        </button>
-                                    </Link>
-                                    <Link to="/auth" onClick={() => setIsMenuOpen(false)}>
-                                        <button className="w-full mt-1 px-4 py-3 bg-primary text-primary-foreground rounded-lg text-sm font-bold hover:opacity-90 transition-opacity">
-                                            Get Started Free
-                                        </button>
-                                    </Link>
-                                </>
-                            )}
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-        </motion.nav>
-    );
+              </>
+            ) : (
+              <>
+                <Link to="/auth" className="rounded-md px-2 py-3 text-ink">Sign in</Link>
+                <Link to="/auth?mode=signup" className="btn btn-primary mt-2">Create account</Link>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </header>
+  );
 };
