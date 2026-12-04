@@ -146,7 +146,7 @@ export default function BuildIntro({ onDone }) {
         <div
           key={f.id}
           ref={(el) => (frameRefs.current[f.id] = el)}
-          className="absolute rounded-[10px] border-2 border-dashed border-signal"
+          className="absolute rounded-2xl border-2 border-dashed border-signal"
           style={{ left: f.x, top: f.y, width: 0, height: 0, opacity: 0 }}
         />
       ))}

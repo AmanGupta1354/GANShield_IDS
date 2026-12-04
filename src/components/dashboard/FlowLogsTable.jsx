@@ -85,7 +85,7 @@ export default function FlowLogsTable({ logs, selectedLogId, onSelectLog, loadin
 
       <div ref={scrollRef} className="scroll-thin min-h-0 flex-1 overflow-auto">
         <table className="w-full min-w-[900px] border-collapse text-left text-sm">
-          <thead className="sticky top-0 z-10 bg-surface">
+          <thead className="glass sticky top-0 z-10">
             <tr>
               {COLUMNS.map((c) => (
                 <th key={c} scope="col" className="whitespace-nowrap border-b border-line px-4 py-2.5 font-semibold text-ink-muted">

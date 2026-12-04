@@ -61,7 +61,7 @@ function Stat({ id, label, value, note, tone }) {
   return (
     <div data-build={id} className="panel px-4 py-4">
       <p className="text-sm text-ink-muted">{label}</p>
-      <p className={`num mt-1 text-[2rem] font-extrabold leading-tight ${color}`} style={{ fontStretch: "118%" }}>
+      <p className={`num display-narrow mt-1 text-[2.25rem] leading-tight ${color}`}>
         {value}
       </p>
       <p className="mt-1 truncate text-sm text-ink-faint">{note}</p>
@@ -148,7 +148,7 @@ export default function Dashboard() {
   const scope = `${captureStatus?.bpf_filter || "tcp port 8000"} on ${ifaceName}`;
 
   return (
-    <div className="min-h-screen bg-bg pt-16 text-ink">
+    <div className="min-h-screen pt-16 text-ink">
       {mapExpanded && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-bg/80 p-4 backdrop-blur-sm md:p-10">
           <div className="panel h-[85vh] w-[90vw] overflow-hidden p-0">

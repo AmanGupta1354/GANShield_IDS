@@ -11,7 +11,7 @@ const LandingPage = () => {
   const attacks = ATTACK_CLASSES.filter((c) => c.label !== "Benign");
 
   return (
-    <div className="min-h-screen bg-bg text-ink">
+    <div className="min-h-screen text-ink">
       {/* Hero: the mark is the moment. */}
       <section className="mx-auto max-w-[1200px] px-4 pb-16 pt-28 md:px-8 md:pt-32">
         <ParticleLogo />
@@ -55,10 +55,10 @@ const LandingPage = () => {
       <section className="border-t border-line py-20">
         <div className="mx-auto max-w-[1200px] px-4 md:px-8">
           <h2 className="display-narrow text-[2rem] sm:text-[2.5rem]">From packet to verdict</h2>
-          <ol className="mt-10 grid gap-px overflow-hidden rounded-[10px] border border-line bg-line md:grid-cols-5">
+          <ol className="mt-10 grid gap-3 md:grid-cols-5">
             {PIPELINE.map((s, i) => (
-              <li key={s.title} className="bg-surface p-6">
-                <span className="num text-[2.25rem] font-extrabold leading-none text-signal-text" style={{ fontStretch: "125%" }}>
+              <li key={s.title} className="panel p-6">
+                <span className="num display text-[2.5rem] text-signal-text">
                   {i + 1}
                 </span>
                 <h3 className="mt-4 text-lg font-bold">{s.title}</h3>

@@ -152,7 +152,8 @@ Key design decisions found in the code:
 | Charts | Recharts v3 |
 | Map | Leaflet + React-Leaflet v5 |
 | Icons | lucide-react |
-| Font | Archivo (variable width), one family for all text |
+| Font | GT Super if installed, otherwise Fraunces (free serif); one family for all text |
+| World map data | world-atlas + topojson-client (bundled country outlines, no tile server) |
 
 ### Backend
 | Area | Library (pinned version) |
@@ -381,7 +382,7 @@ Titled **Live monitor**. It contains:
 - **Four stats**: flows classified, attacks detected, benign share, and average confidence of the live verdicts.
 - **Traffic**: area chart of flows and attacks, switchable between the last hour (per minute) and the last 24 hours (per hour).
 - **Most frequent attacks**: the top 5 attack labels as bars.
-- **Traffic sources**: Leaflet map of public source IPs (OpenStreetMap tiles, filtered to match the theme). Private and loopback addresses are not mapped.
+- **Traffic sources**: Leaflet map of public source IPs. The country outlines ship with the app (`world-atlas`), so the map works offline and never depends on a tile server. Private and loopback addresses are not mapped.
 - **Latest verdicts**: the newest flows with label, source, destination port, confidence and time.
 - **Flow log** (`FlowLogsTable.jsx`): searchable, with an "Attacks only" filter. Selecting a row highlights it on the map.
 
@@ -389,12 +390,20 @@ Titled **Live monitor**. It contains:
 
 ### 8.4 Design system
 
-- **One typeface**: Archivo, a variable-width family. Headlines use its expanded width (`.display`), body text uses the normal width, and numbers use tabular figures (`.num`).
-- **Colours** (`src/index.css`): graphite and paper neutrals with one ochre signal colour for actions and highlights. Red means attack and teal means benign, and they are used for nothing else.
-- **Dark and light themes**: toggle with the sun/moon button in the navbar. The choice is saved in `localStorage` (`ganshield_theme`) and applied before the page renders, so there is no flash. The first visit follows the operating system setting.
-- **Logo** (`components/Logo.jsx`): a shield cut by a horizontal scan slot, with packets leaving through it. The same shape is used for the favicon.
-- **Particle logo** (`components/ParticleLogo.jsx`): on the home page the logo is drawn on a canvas as square "packet" particles. They stream in from the left to form the logo, hold, then disintegrate left to right and drift away, on a loop. Moving the pointer pushes particles aside; clicking makes the logo disintegrate at once. With reduced motion the logo is drawn once, still.
-- **Feature cylinder** (`components/FeatureCylinder.jsx`): eight feature cards placed around a 3D cylinder. It turns slowly, pauses on hover or focus, can be dragged, and snaps card by card with the arrow buttons or the keyboard's left/right keys.
+- **Palette** (`src/index.css`):
+  | Name | Hex | Used for |
+  |---|---|---|
+  | Deep sea blue | `#012438` | Dark-theme background, light-theme text |
+  | Foam white | `#DBF4FC` | Dark-theme text, light-theme background |
+  | Sunset orange | `#F16F1B` | Used sparingly: logo packets, the primary button, links and step numbers |
+  | Attack red | `#FF6B7D` dark / `#D12438` light | Attack verdicts only |
+  | Benign teal | `#5FE0C8` dark / `#0D7A68` light | Benign verdicts only |
+- **Glassmorphism**: every panel, the navbar, inputs and secondary buttons are frosted glass (`.glass` / `.panel`: translucent fill, 18px backdrop blur, hairline border and a top highlight) over a slow ocean-depth gradient with a faint sunset glow.
+- **Font**: one family everywhere. The stack is `"GT Super", "Fraunces", Georgia, serif`. GT Super is a commercial typeface from Grilli Type, so it cannot be bundled without a licence. If GT Super is installed on the computer it is used automatically. Otherwise Fraunces (free, from Google Fonts) is used, a soft high-contrast display serif in the same spirit. To ship GT Super to every visitor, buy the web licence, put the `.woff2` files in `public/fonts/`, and add a `url("/fonts/…woff2")` entry to the `@font-face` rule at the top of `src/index.css`.
+- **Dark and light themes**: toggle with the sun/moon button in the navbar. The choice is saved in `localStorage` (`ganshield_theme`) and applied before the page renders. The first visit follows the operating system.
+- **Logo** (`components/Logo.jsx`): a shield cut by a scan slot, with sunset-orange packets leaving through it. Also the favicon.
+- **Particle logo** (`components/ParticleLogo.jsx`): on the home page the logo is drawn as square particles. It assembles once and then stays together. It is only distorted, never released: a slow current makes it shimmer, the pointer pushes and swirls particles (they warm to orange), and a click sends a ripple ring through it. Every particle springs back. With reduced motion it is drawn once, still.
+- **Feature cylinder** (`components/FeatureCylinder.jsx`): eight cards on a 3D cylinder. It turns slowly, pauses on hover or focus, can be dragged, and snaps card by card with the arrow buttons or keys.
 
 ---
 

@@ -9,12 +9,12 @@ const POINTS = [
 
 export default function AuthPage() {
   return (
-    <div className="grid min-h-screen bg-bg pt-16 lg:grid-cols-[1fr_1fr]">
+    <div className="grid min-h-screen pt-16 lg:grid-cols-[1fr_1fr]">
       <div className="flex items-center justify-center px-4 py-12 md:px-8">
         <AuthForm />
       </div>
 
-      <aside className="hidden border-l border-line bg-surface lg:flex lg:flex-col lg:justify-center lg:px-16">
+      <aside className="glass hidden border-y-0 border-r-0 lg:flex lg:flex-col lg:justify-center lg:px-16">
         <LogoMark size={88} />
         <h2 className="display mt-8 max-w-[28rem] text-[2.5rem]">Your traffic, classified as it arrives.</h2>
         <ul className="mt-8 max-w-[28rem] space-y-4">

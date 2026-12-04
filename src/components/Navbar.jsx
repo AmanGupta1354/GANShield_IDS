@@ -48,7 +48,7 @@ export const Navbar = () => {
     }`;
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-bg/85 backdrop-blur-md">
+    <header className="fixed inset-x-0 top-0 z-50 glass border-x-0 border-t-0">
       <nav className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 md:px-8">
         <Link to={loggedIn ? "/dashboard" : "/"} aria-label="GANShield home" className="text-ink">
           <Wordmark />
@@ -104,7 +104,7 @@ export const Navbar = () => {
       </nav>
 
       {open && (
-        <div className="border-t border-line bg-bg px-4 py-3 md:hidden">
+        <div className="border-t border-line px-4 py-3 md:hidden">
           <div className="flex flex-col">
             {PUBLIC_LINKS.map((l) => (
               <Link key={l.name} to={l.to} className="rounded-md px-2 py-3 text-ink-muted hover:text-ink">

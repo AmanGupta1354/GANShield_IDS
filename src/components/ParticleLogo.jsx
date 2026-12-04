@@ -3,25 +3,29 @@ import { SHIELD_PATH } from "./Logo";
 import { cssVar } from "@/lib/theme";
 
 /**
- * The GANShield mark and wordmark, drawn as square "packet" particles.
+ * The GANShield mark and wordmark drawn as square "packet" particles.
  *
- * Cycle: particles stream in and assemble the logo, hold, then a sweep runs
- * left to right and the logo disintegrates into drifting packets, and the
- * loop repeats. The pointer pushes particles away; a click disintegrates
- * the logo immediately. With reduced motion the logo is drawn once, still.
+ * The logo assembles once and then stays together. Particles are only
+ * distorted, never released:
+ *   - a slow current makes the whole logo shimmer like water,
+ *   - the pointer bends and swirls the particles around it,
+ *   - a click sends a ripple ring through the logo.
+ * Every particle springs back to its place. With reduced motion the logo
+ * is drawn once, still.
  */
-
-const HOLD_MS = 4200;
-const SWEEP_MS = 1300;
-const DRIFT_MS = 1500;
 
 const INK = 1;
 const SIGNAL = 2;
+const FONT = "800 100px Fraunces, Georgia, serif";
 
 function layout(width) {
   const stacked = width < 620;
   const height = stacked ? Math.round(width * 0.66) : Math.round(Math.min(300, Math.max(170, width * 0.24)));
   return { width, height, stacked };
+}
+
+function setFont(ctx, size) {
+  ctx.font = FONT.replace("100px", `${size}px`);
 }
 
 /** Draw the logo offscreen in two flag colours and sample it into points. */
@@ -34,46 +38,39 @@ function samplePoints({ width, height, stacked }) {
   const markH = stacked ? height * 0.6 : height * 0.86;
   const s = markH / 40;
   const markW = 48 * s;
-
-  ctx.font = `800 100px Archivo, sans-serif`;
-  if ("fontStretch" in ctx) ctx.fontStretch = "expanded";
   const word = "GANShield";
+  setFont(ctx, 100);
   const base = ctx.measureText(word).width;
 
-  let fontSize;
   let markX;
   let markY;
   let textX;
   let textY;
   if (stacked) {
-    fontSize = Math.min((width * 0.92 * 100) / base, height * 0.3);
+    const fontSize = Math.min((width * 0.9 * 100) / base, height * 0.34);
+    setFont(ctx, fontSize);
     markX = (width - markW) / 2 + markW * 0.08;
     markY = 0;
-    ctx.font = `800 ${fontSize}px Archivo, sans-serif`;
-    if ("fontStretch" in ctx) ctx.fontStretch = "expanded";
     textX = (width - ctx.measureText(word).width) / 2;
-    textY = height - fontSize * 0.18;
+    textY = height - fontSize * 0.2;
   } else {
     const gap = markW * 0.16;
-    fontSize = Math.min(((width - markW - gap) * 0.98 * 100) / base, height * 0.62);
-    ctx.font = `800 ${fontSize}px Archivo, sans-serif`;
-    if ("fontStretch" in ctx) ctx.fontStretch = "expanded";
-    const textW = ctx.measureText(word).width;
-    const total = markW + gap + textW;
+    const fontSize = Math.min(((width - markW - gap) * 0.98 * 100) / base, height * 0.74);
+    setFont(ctx, fontSize);
+    const total = markW + gap + ctx.measureText(word).width;
     markX = (width - total) / 2;
     markY = (height - markH) / 2;
     textX = markX + markW + gap;
-    textY = height / 2 + fontSize * 0.36;
+    textY = height / 2 + fontSize * 0.33;
   }
 
-  // Shield (ink) with the scan slot cut out.
+  // Shield (ink) with the scan slot cut out, packets (signal) in the slot.
   ctx.save();
   ctx.translate(markX, markY);
   ctx.scale(s, s);
   ctx.fillStyle = "#000";
   ctx.fill(new Path2D(SHIELD_PATH));
   ctx.clearRect(0, 17, 48, 4.2);
-  // Packets leaving through the slot (signal).
   ctx.fillStyle = "#f00";
   [22, 29, 36.5, 43.5].forEach((x) => ctx.fillRect(x, 17.6, 3, 3));
   ctx.restore();
@@ -87,9 +84,7 @@ function samplePoints({ width, height, stacked }) {
   for (let y = 0; y < height; y += step) {
     for (let x = 0; x < width; x += step) {
       const i = (y * width + x) * 4;
-      if (data[i + 3] > 140) {
-        points.push({ x, y, kind: data[i] > 160 ? SIGNAL : INK });
-      }
+      if (data[i + 3] > 140) points.push({ x, y, kind: data[i] > 160 ? SIGNAL : INK });
     }
   }
   return { points, step };
@@ -108,12 +103,12 @@ export default function ParticleLogo({ className = "" }) {
     let particles = [];
     let dims = layout(wrap.clientWidth || 800);
     let size = 2;
-    let colors = { ink: "#ece9e2", signal: "#e2b33d" };
-    let phase = "assemble";
-    let phaseStart = performance.now();
+    let colors = { ink: "#dbf4fc", signal: "#f16f1b" };
     let raf = 0;
     let visible = true;
-    const pointer = { x: -9999, y: -9999, active: false };
+    let start = performance.now();
+    const pointer = { x: -9999, y: -9999, active: false, strength: 0 };
+    const ripples = [];
 
     const readColors = () => {
       colors = { ink: cssVar("--ink") || colors.ink, signal: cssVar("--signal") || colors.signal };
@@ -128,114 +123,93 @@ export default function ParticleLogo({ className = "" }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const { points, step } = samplePoints(dims);
       size = Math.max(1.5, step - 1);
+      start = performance.now();
       particles = points.map((p) => ({
         hx: p.x,
         hy: p.y,
         kind: p.kind,
-        x: p.x,
-        y: p.y,
+        // Assemble once from a loose cloud around the logo.
+        x: reduced ? p.x : p.x + (Math.random() - 0.5) * dims.width * 0.5,
+        y: reduced ? p.y : p.y + (Math.random() - 0.5) * dims.height * 1.6,
         vx: 0,
         vy: 0,
         a: reduced ? 1 : 0,
-        delay: 0,
-        drifting: false,
+        delay: reduced ? 0 : (p.x / dims.width) * 500 + Math.random() * 400,
+        heat: 0,
       }));
-      if (!reduced) startAssemble(performance.now());
       draw();
-    };
-
-    const startAssemble = (now) => {
-      phase = "assemble";
-      phaseStart = now;
-      for (const p of particles) {
-        // Packets arrive from the left edge, roughly on their own row.
-        p.x = -20 - Math.random() * dims.width * 0.35;
-        p.y = p.hy + (Math.random() - 0.5) * dims.height * 0.6;
-        p.vx = 0;
-        p.vy = 0;
-        p.a = 0;
-        p.drifting = false;
-        p.delay = (p.hx / dims.width) * 900 + Math.random() * 350;
-      }
-    };
-
-    const startDissolve = (now) => {
-      phase = "dissolve";
-      phaseStart = now;
     };
 
     const draw = () => {
       ctx.clearRect(0, 0, dims.width, dims.height);
-      for (const kind of [INK, SIGNAL]) {
-        ctx.fillStyle = kind === INK ? colors.ink : colors.signal;
-        for (const p of particles) {
-          if (p.kind !== kind || p.a <= 0.01) continue;
-          ctx.globalAlpha = p.a;
-          ctx.fillRect(p.x, p.y, size, size);
-        }
+      for (const p of particles) {
+        if (p.a <= 0.01) continue;
+        // Particles disturbed by the pointer warm up towards sunset orange.
+        const warm = p.kind === SIGNAL || p.heat > 0.5;
+        ctx.fillStyle = warm ? colors.signal : colors.ink;
+        ctx.globalAlpha = p.kind === SIGNAL ? p.a : p.a * (1 - p.heat * 0.35);
+        ctx.fillRect(p.x, p.y, size, size);
       }
       ctx.globalAlpha = 1;
     };
 
     const step = (now) => {
-      const t = now - phaseStart;
+      const t = now - start;
+      const R = Math.min(130, dims.width * 0.12);
 
-      if (phase === "assemble" && t > 2200) {
-        phase = "hold";
-        phaseStart = now;
-      } else if (phase === "hold" && t > HOLD_MS) {
-        startDissolve(now);
-      } else if (phase === "dissolve" && t > SWEEP_MS + DRIFT_MS) {
-        startAssemble(now);
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        ripples[i].r += 7;
+        if (ripples[i].r > dims.width) ripples.splice(i, 1);
       }
-
-      const sweepX = phase === "dissolve" ? (Math.min(t, SWEEP_MS) / SWEEP_MS) * (dims.width + 40) - 20 : -1;
+      pointer.strength += ((pointer.active ? 1 : 0) - pointer.strength) * 0.08;
 
       for (const p of particles) {
-        if (phase === "assemble" && t < p.delay) continue;
+        if (t < p.delay) continue;
 
-        if (phase === "dissolve" && !p.drifting && p.hx < sweepX) {
-          p.drifting = true;
-          p.vx = 1.2 + Math.random() * 3.2;
-          p.vy = -0.4 - Math.random() * 1.6;
-        }
+        // Slow current: the resting position itself drifts a little.
+        const tx = p.hx + Math.sin(t * 0.0012 + p.hy * 0.045) * 1.6;
+        const ty = p.hy + Math.cos(t * 0.0009 + p.hx * 0.02) * 1.1;
+        p.vx += (tx - p.x) * 0.06;
+        p.vy += (ty - p.y) * 0.06;
 
-        if (p.drifting) {
-          p.vx += (Math.random() - 0.35) * 0.25;
-          p.vy -= 0.025;
-          p.x += p.vx;
-          p.y += p.vy;
-          p.a = Math.max(0, p.a - 0.018);
-          continue;
-        }
-
-        // Spring towards home.
-        p.vx += (p.hx - p.x) * 0.075;
-        p.vy += (p.hy - p.y) * 0.075;
-
-        if (pointer.active) {
+        let heat = 0;
+        if (pointer.strength > 0.01) {
           const dx = p.x - pointer.x;
           const dy = p.y - pointer.y;
           const d2 = dx * dx + dy * dy;
-          const r = 70;
-          if (d2 < r * r && d2 > 0.01) {
+          if (d2 < R * R && d2 > 0.5) {
             const d = Math.sqrt(d2);
-            const f = ((r - d) / r) * 6;
-            p.vx += (dx / d) * f;
-            p.vy += (dy / d) * f;
+            const f = (1 - d / R) ** 2 * pointer.strength;
+            // Push outward and swirl around the pointer.
+            p.vx += (dx / d) * f * 3.2 + (-dy / d) * f * 2.4;
+            p.vy += (dy / d) * f * 3.2 + (dx / d) * f * 2.4;
+            heat = f;
           }
         }
 
-        p.vx *= 0.76;
-        p.vy *= 0.76;
+        for (const rp of ripples) {
+          const dx = p.hx - rp.x;
+          const dy = p.hy - rp.y;
+          const d = Math.sqrt(dx * dx + dy * dy) || 1;
+          const band = 1 - Math.abs(d - rp.r) / 26;
+          if (band > 0) {
+            const f = band * rp.power * Math.max(0, 1 - rp.r / dims.width);
+            p.vx += (dx / d) * f;
+            p.vy += (dy / d) * f;
+            heat = Math.max(heat, band * 0.8);
+          }
+        }
+
+        p.heat += (heat - p.heat) * 0.15;
+        p.vx *= 0.8;
+        p.vy *= 0.8;
         p.x += p.vx;
         p.y += p.vy;
-        if (p.a < 1) p.a = Math.min(1, p.a + 0.06);
+        if (p.a < 1) p.a = Math.min(1, p.a + 0.05);
       }
 
       draw();
-      if (visible && !document.hidden) raf = requestAnimationFrame(step);
-      else raf = 0;
+      raf = visible && !document.hidden ? requestAnimationFrame(step) : 0;
     };
 
     const resume = () => {
@@ -255,13 +229,15 @@ export default function ParticleLogo({ className = "" }) {
     const onLeave = () => {
       pointer.active = false;
     };
-    const onClick = () => {
-      if (!reduced && (phase === "hold" || phase === "assemble")) startDissolve(performance.now());
+    const onDown = (e) => {
+      if (reduced) return;
+      const { x, y } = toLocal(e);
+      ripples.push({ x, y, r: 0, power: 5 });
     };
 
     readColors();
     let cancelled = false;
-    const fontReady = document.fonts?.load ? document.fonts.load("800 100px Archivo") : Promise.resolve();
+    const fontReady = document.fonts?.load ? document.fonts.load(FONT) : Promise.resolve();
     fontReady.catch(() => {}).finally(() => {
       if (cancelled) return;
       build();
@@ -291,7 +267,7 @@ export default function ParticleLogo({ className = "" }) {
     document.addEventListener("visibilitychange", resume);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerleave", onLeave);
-    canvas.addEventListener("click", onClick);
+    canvas.addEventListener("pointerdown", onDown);
 
     return () => {
       cancelled = true;
@@ -302,7 +278,7 @@ export default function ParticleLogo({ className = "" }) {
       document.removeEventListener("visibilitychange", resume);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerleave", onLeave);
-      canvas.removeEventListener("click", onClick);
+      canvas.removeEventListener("pointerdown", onDown);
     };
   }, []);
 

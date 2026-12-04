@@ -36,7 +36,7 @@ const STEPS = [
 
 export default function HowItWorksPage() {
   return (
-    <div className="min-h-screen bg-bg pt-16 text-ink">
+    <div className="min-h-screen pt-16 text-ink">
       <main className="mx-auto max-w-[1000px] px-4 py-16 md:px-8">
         <h1 className="display text-[2.5rem] sm:text-[3.25rem]">How it works</h1>
         <p className="mt-5 max-w-[40rem] text-[1.0625rem] leading-relaxed text-ink-muted">

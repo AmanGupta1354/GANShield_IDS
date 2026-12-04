@@ -13,7 +13,7 @@ const FACTS = [
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-bg pt-16 text-ink">
+    <div className="min-h-screen pt-16 text-ink">
       <main className="mx-auto max-w-[1000px] px-4 py-16 md:px-8">
         <LogoMark size={64} />
         <h1 className="display mt-8 text-[2.5rem] sm:text-[3.25rem]">About GANShield</h1>
@@ -23,9 +23,9 @@ export default function AboutPage() {
           reach it, and see every connection classified as it happens.
         </p>
 
-        <dl className="mt-12 grid overflow-hidden rounded-[10px] border border-line sm:grid-cols-2">
+        <dl className="panel mt-12 grid overflow-hidden sm:grid-cols-2">
           {FACTS.map(([k, v]) => (
-            <div key={k} className="border-b border-line bg-surface px-5 py-4 sm:odd:border-r">
+            <div key={k} className="border-b border-line px-5 py-4 sm:odd:border-r">
               <dt className="text-sm text-ink-muted">{k}</dt>
               <dd className="mt-1 font-semibold">{v}</dd>
             </div>

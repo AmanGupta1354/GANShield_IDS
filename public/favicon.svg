@@ -2,10 +2,10 @@
   <defs>
     <mask id="m"><rect width="48" height="40" fill="#fff"/><rect y="17" width="48" height="4.2" fill="#000"/></mask>
   </defs>
-  <style>path{fill:#1a1d21}@media (prefers-color-scheme: dark){path{fill:#ece9e2}}</style>
+  <style>path{fill:#012438}@media (prefers-color-scheme: dark){path{fill:#dbf4fc}}</style>
   <path d="M20 2.5 34.5 7.6V19c0 9.3-6.2 15.6-14.5 18.5C11.7 34.6 5.5 28.3 5.5 19V7.6L20 2.5Z" mask="url(#m)"/>
-  <rect x="22" y="17.6" width="3" height="3" fill="#e2b33d"/>
-  <rect x="29" y="17.6" width="3" height="3" fill="#e2b33d"/>
-  <rect x="36.5" y="17.6" width="3" height="3" fill="#e2b33d" opacity=".75"/>
-  <rect x="43.5" y="17.6" width="3" height="3" fill="#e2b33d" opacity=".45"/>
+  <rect x="22" y="17.6" width="3" height="3" fill="#f16f1b"/>
+  <rect x="29" y="17.6" width="3" height="3" fill="#f16f1b"/>
+  <rect x="36.5" y="17.6" width="3" height="3" fill="#f16f1b" opacity=".75"/>
+  <rect x="43.5" y="17.6" width="3" height="3" fill="#f16f1b" opacity=".45"/>
 </svg>

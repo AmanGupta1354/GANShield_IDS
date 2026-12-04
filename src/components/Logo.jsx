@@ -35,7 +35,7 @@ export function Wordmark({ className = "" }) {
   return (
     <span className={`inline-flex items-center gap-2 ${className}`}>
       <LogoMark size={30} />
-      <span className="text-[1.0625rem] font-extrabold tracking-[-0.01em]" style={{ fontStretch: "118%" }}>
+      <span className="text-[1.25rem] font-semibold tracking-[-0.02em]" style={{ fontVariationSettings: '"opsz" 72, "SOFT" 30' }}>
         GANShield
       </span>
     </span>

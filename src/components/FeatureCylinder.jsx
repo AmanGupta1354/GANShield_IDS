@@ -153,6 +153,7 @@ export default function FeatureCylinder({ items }) {
                 ref={(el) => (cardRefs.current[i] = el)}
                 aria-hidden={i !== active}
                 className="panel absolute flex flex-col p-6"
+                data-cyl-card
                 style={{
                   width: dims.card,
                   height: 360,

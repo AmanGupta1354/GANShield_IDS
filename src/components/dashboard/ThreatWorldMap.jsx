@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, Maximize, Minimize } from "lucide-react";
-import { MapContainer, TileLayer, Marker, Polyline, useMap } from "react-leaflet";
+import { GeoJSON, MapContainer, Marker, Polyline, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { useTheme } from "@/lib/theme";
+import { feature } from "topojson-client";
+import worldTopo from "world-atlas/countries-50m.json";
+
+// Country outlines ship with the app, so the map works offline and never
+// depends on a third-party tile server (OpenStreetMap blocks some clients).
+const COUNTRIES = feature(worldTopo, worldTopo.objects.countries);
+// Colours come from CSS (.map-country) so they follow the theme.
+const countryStyle = { className: "map-country", weight: 0.6, fillOpacity: 1 };
 
 const DEFAULT_POSITION = [0, 18];
 const DEFAULT_ZOOM = 2;
@@ -141,10 +148,9 @@ export default function ThreatWorldMap({
     return ids;
   }, [logs, selectedLog]);
 
-  const { theme } = useTheme();
 
   return (
-    <div className={`relative h-full min-h-0 w-full overflow-hidden map-${theme}`}>
+    <div className="relative h-full min-h-0 w-full overflow-hidden">
       <div className="panel absolute left-3 top-3 z-[1000] px-3 py-2 text-sm">
         <p className="font-bold">Traffic sources</p>
         <p className="num mt-0.5 text-ink-muted">
@@ -181,14 +187,11 @@ export default function ThreatWorldMap({
         )}
       </div>
 
-      <MapContainer center={DEFAULT_POSITION} zoom={DEFAULT_ZOOM} minZoom={2} className="h-full w-full" zoomControl={false} worldCopyJump>
+      <MapContainer center={DEFAULT_POSITION} zoom={DEFAULT_ZOOM} minZoom={1} maxZoom={7} className="h-full w-full" zoomControl={false} attributionControl={false} maxBounds={[[-85, -200], [85, 200]]}>
         <MapResizer />
-        <TileLayer
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        />
+        <GeoJSON data={COUNTRIES} style={countryStyle} interactive={false} />
         <MapController selectedLog={selectedLog} defaultCenter={DEFAULT_POSITION} defaultZoom={DEFAULT_ZOOM} />
-        {connectionLine && <Polyline positions={connectionLine} color="#e2b33d" weight={2} opacity={0.9} dashArray="5, 8" />}
+        {connectionLine && <Polyline positions={connectionLine} color="#f16f1b" weight={2} opacity={0.9} dashArray="5, 8" />}
         {mappable.map((log) => {
           const isSelected = log.id === selectedLogId;
           return (
