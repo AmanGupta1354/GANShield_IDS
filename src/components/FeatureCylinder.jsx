@@ -26,7 +26,7 @@ export default function FeatureCylinder({ items }) {
     const el = stageRef.current;
     const measure = () => {
       const w = el.clientWidth;
-      const card = w < 520 ? Math.min(250, w * 0.72) : w < 900 ? 270 : 300;
+      const card = w < 520 ? Math.min(230, w * 0.6) : w < 900 ? 270 : 300;
       const radius = Math.round(card / 2 / Math.tan(Math.PI / count) + (w < 520 ? 14 : 34));
       setDims({ card, radius });
     };

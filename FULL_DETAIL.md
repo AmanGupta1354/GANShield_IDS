@@ -26,7 +26,8 @@ Repository: https://github.com/AmanGupta1354/GANShield_IDS
 15. [Testing](#15-testing)
 16. [Troubleshooting](#16-troubleshooting)
 17. [Known limitations and observations](#17-known-limitations-and-observations)
-18. [Glossary](#18-glossary)
+18. [Which network is being monitored](#18-which-network-is-being-monitored)
+19. [Glossary](#19-glossary)
 
 ---
 
@@ -151,7 +152,7 @@ Key design decisions found in the code:
 | Charts | Recharts v3 |
 | Map | Leaflet + React-Leaflet v5 |
 | Icons | lucide-react |
-| Utilities | clsx, tailwind-merge, prop-types |
+| Font | Archivo (variable width), one family for all text |
 
 ### Backend
 | Area | Library (pinned version) |
@@ -183,30 +184,33 @@ GANShield_IDS/
 │
 ├── public/                    # favicon.svg, icons.svg
 ├── src/
-│   ├── main.jsx               # React root
+│   ├── main.jsx               # React root, wrapped in ThemeProvider
 │   ├── App.jsx                # Router, ProtectedRoute, AuthRedirect
-│   ├── index.css / App.css    # Global styles, theme variables
+│   ├── index.css              # Design tokens (dark + light), font, shared classes
 │   ├── pages/
-│   │   ├── LandingPage.jsx    # Hero, features grid, display cards, footer
-│   │   ├── HowItWorksPage.jsx # Explains the pipeline
-│   │   ├── AboutPage.jsx
-│   │   ├── AuthPage.jsx       # Wraps AuthForm
-│   │   └── Dashboard.jsx      # Main live dashboard
+│   │   ├── LandingPage.jsx    # Particle logo hero, feature cylinder, pipeline, attack classes
+│   │   ├── HowItWorksPage.jsx # The six pipeline steps, what it can and cannot see
+│   │   ├── AboutPage.jsx      # Project facts and monitoring scope
+│   │   ├── AuthPage.jsx       # Sign in / create account
+│   │   └── Dashboard.jsx      # Live monitor
 │   ├── components/
-│   │   ├── AuthForm.jsx       # Login / Sign-up form
-│   │   ├── Navbar.jsx, Footer.jsx, HeroSection.jsx, FeaturesGrid.jsx, …
-│   │   ├── dashboard/
-│   │   │   ├── FlowLogsTable.jsx   # Filterable table of flow predictions
-│   │   │   └── ThreatWorldMap.jsx  # Leaflet map of source IPs
-│   │   └── ui/                # Visual effects (text scramble, glowing card, ripple…)
+│   │   ├── Logo.jsx           # LogoMark + Wordmark (SVG)
+│   │   ├── ParticleLogo.jsx   # Canvas particle-disintegration logo
+│   │   ├── FeatureCylinder.jsx# 3D cylinder carousel
+│   │   ├── Navbar.jsx         # Navigation + theme toggle
+│   │   ├── Footer.jsx, AuthForm.jsx
+│   │   └── dashboard/
+│   │       ├── BuildIntro.jsx      # Cursor "agents" that build the layout
+│   │       ├── FlowLogsTable.jsx   # Searchable flow log
+│   │       └── ThreatWorldMap.jsx  # Leaflet map of source IPs
 │   ├── hooks/
 │   │   ├── useWebSocket.js       # Subscribes to /ws/live
 │   │   ├── useLiveDetection.js   # Polls stats/logs/capture status + live events
 │   │   └── useIpGeolocation.js   # Calls /geo/batch for the map
 │   ├── services/
-│   │   ├── api.js             # All REST calls, stores JWT in localStorage
+│   │   ├── api.js             # All REST calls, JWT in localStorage, readable errors
 │   │   └── websocket.js       # WS client with ping + auto-reconnect
-│   └── lib/                   # api.js, format.js, utils.js (cn helper)
+│   └── lib/                   # theme.jsx, content.js (page copy), format.js
 │
 ├── Backend/
 │   ├── main.py                # FastAPI app: routes, middleware, WebSocket, lifespan
@@ -352,10 +356,10 @@ This re-ingests every CSV in a folder through the same pipeline. It is **not** n
 
 | Path | Page | Access |
 |---|---|---|
-| `/` | LandingPage: hero, features, animated cards, social proof | Public |
+| `/` | LandingPage: particle logo hero, feature cylinder, pipeline, attack classes | Public |
 | `/how-it-works` | HowItWorksPage: explains the pipeline | Public |
 | `/about` | AboutPage | Public |
-| `/auth` | AuthPage: Login / Sign Up tabs | Redirects to `/dashboard` if already logged in |
+| `/auth` | AuthPage: sign in, or create an account with `?mode=signup` | Redirects to `/dashboard` if already logged in |
 | `/dashboard` | Dashboard | **Protected**: redirects to `/auth` if there is no token |
 
 Pages are lazy-loaded with `React.lazy` + `Suspense`. The JWT lives in `localStorage` under the key `ganshield_token`.
@@ -370,13 +374,27 @@ Pages are lazy-loaded with `React.lazy` + `Suspense`. The JWT lives in `localSto
 
 ### 8.3 Dashboard (`pages/Dashboard.jsx`)
 
-Titled **"GANSHIELD // GEO MATRIX"**. It contains:
+Titled **Live monitor**. It contains:
 
-- **Control bar**: an interface dropdown (Auto / Loopback / a physical adapter), **Start/Stop Capture**, Refresh, **Reset Benign** (deletes all benign rows), Logout, and a status pill (NOMINAL / under attack).
-- **Stat cards**: Total Flows (benign vs attacks), Benign Rate, Live Confidence (average over buffered live events), WebSocket status + capture status.
-- **Traffic & Threat Volume (24h)**: a Recharts area chart of traffic vs threats per hour.
-- **Threat Geography**: a Leaflet world map plotting public source IPs (private/loopback IPs are not mapped, so local testing shows "No public IPs on the map").
-- **Attack-type breakdown** and **Flow Logs table** (`FlowLogsTable.jsx`): filterable, and clicking a row highlights it on the map.
+- **Status line**: whether capture is running and exactly what it watches (for example `tcp port 8000 on Loopback`), plus the live-stream (WebSocket) state.
+- **Controls**: an interface picker (Loopback by default, or a Wi-Fi/Ethernet adapter), **Start capture / Stop capture**, Refresh, and **Clear benign flows** (deletes all benign rows, keeps attacks).
+- **Four stats**: flows classified, attacks detected, benign share, and average confidence of the live verdicts.
+- **Traffic**: area chart of flows and attacks, switchable between the last hour (per minute) and the last 24 hours (per hour).
+- **Most frequent attacks**: the top 5 attack labels as bars.
+- **Traffic sources**: Leaflet map of public source IPs (OpenStreetMap tiles, filtered to match the theme). Private and loopback addresses are not mapped.
+- **Latest verdicts**: the newest flows with label, source, destination port, confidence and time.
+- **Flow log** (`FlowLogsTable.jsx`): searchable, with an "Attacks only" filter. Selecting a row highlights it on the map.
+
+**Agentic build intro** (`components/dashboard/BuildIntro.jsx`). On the first dashboard visit in a browser session, three labelled cursors (Layout agent, Chart agent, Data agent) fly in and drag out a dashed frame for each panel. Each panel fades in as soon as its frame is drawn. It takes about 4 seconds, has a **Skip intro** button, and does not play for users who prefer reduced motion. Panels opt in with a `data-build` attribute.
+
+### 8.4 Design system
+
+- **One typeface**: Archivo, a variable-width family. Headlines use its expanded width (`.display`), body text uses the normal width, and numbers use tabular figures (`.num`).
+- **Colours** (`src/index.css`): graphite and paper neutrals with one ochre signal colour for actions and highlights. Red means attack and teal means benign, and they are used for nothing else.
+- **Dark and light themes**: toggle with the sun/moon button in the navbar. The choice is saved in `localStorage` (`ganshield_theme`) and applied before the page renders, so there is no flash. The first visit follows the operating system setting.
+- **Logo** (`components/Logo.jsx`): a shield cut by a horizontal scan slot, with packets leaving through it. The same shape is used for the favicon.
+- **Particle logo** (`components/ParticleLogo.jsx`): on the home page the logo is drawn on a canvas as square "packet" particles. They stream in from the left to form the logo, hold, then disintegrate left to right and drift away, on a loop. Moving the pointer pushes particles aside; clicking makes the logo disintegrate at once. With reduced motion the logo is drawn once, still.
+- **Feature cylinder** (`components/FeatureCylinder.jsx`): eight feature cards placed around a 3D cylinder. It turns slowly, pauses on hover or focus, can be dragged, and snaps card by card with the arrow buttons or the keyboard's left/right keys.
 
 ---
 
@@ -550,7 +568,7 @@ py -3.11 -m venv .venv
 pip install -r Backend\requirements.txt
 ```
 
-> `requirements.txt` is saved as UTF-16. pip reads it correctly because the file has a byte-order mark. If some tool complains, re-save it as UTF-8.
+> `requirements.txt` used to be saved as UTF-16 without a byte-order mark, which pip cannot read. It is now plain UTF-8.
 
 ### 13.4 Frontend dependencies
 
@@ -615,16 +633,16 @@ A launch configuration was added at `.claude/launch.json` (with helper `.claude/
 
 ## 14. Using the application
 
-1. Open **http://localhost:5173**. The landing page plays a text-scramble hero animation.
-2. Click **Login** in the navbar (or go to `/auth`) → choose **Sign Up** → enter a name, a valid email (for example `name@example.com`) and a password → **Create Account**. You are redirected to `/dashboard`.
-3. The **WebSocket** card should say **Connected**.
-4. Pick an interface (leave **Auto/Loopback** for local testing) and click **Start Capture**. The button turns red ("Stop Capture").
+1. Open **http://localhost:5173**. The home page shows the particle logo; move your pointer over it or click it.
+2. Click **Create account** in the navbar → enter a name, a valid email (for example `name@example.com`) and a password of at least 6 characters → **Create account**. You are taken to the dashboard, which builds itself with the cursor intro.
+3. The status line should say **Live stream connected**.
+4. Leave the interface on **Default interface (Loopback)** for local testing and click **Start capture**. The button changes to **Stop capture**.
 5. Generate traffic to port 8000. Using the dashboard already does this, or run:
    ```powershell
    1..30 | ForEach-Object { Invoke-WebRequest http://127.0.0.1:8000/docs -UseBasicParsing | Out-Null }
    ```
-6. About 10–20 seconds later, **Total Flows**, **Benign Rate**, **Live Confidence**, the traffic chart and the flow table fill in.
-7. **Reset Benign** clears benign rows so attacks stand out. **Stop Capture** ends sniffing. **Logout** clears the token.
+6. About 10 to 20 seconds later the stats, the traffic chart, the latest verdicts and the flow log fill in.
+7. **Clear benign flows** removes benign rows so attacks stand out. **Stop capture** ends sniffing. **Sign out** is in the navbar. The sun/moon button switches between dark and light themes.
 
 **Verified on this machine (4 Dec 2026):** backend and frontend started, sign-up worked, the dashboard connected over WebSocket, capture on the Npcap loopback produced PCAP files, and **105 real flows were extracted and classified** (all Benign, average confidence about 97%) and shown live on the dashboard.
 
@@ -642,18 +660,18 @@ cd Backend
 python -m pytest tests/ -v
 ```
 
-**Result on this machine: 18 passed.** Coverage:
+**Result on this machine: 19 passed.** Coverage:
 
 | File | What it checks |
 |---|---|
 | `test_config.py` | BPF filter for one port, many ports, and the fallback to `PORT` |
 | `test_pipeline.py` | CSV column mapping, bad/missing values, predict + persist, empty input, no event loop bound |
-| `test_pcap_to_csv.py` | Flow extraction from a synthetic PCAP and port scoping |
+| `test_pcap_to_csv.py` | Flow extraction from a synthetic PCAP, port scoping, and client-to-server orientation when the server's reply is seen first |
 | `test_main.py` | `/health`, register/login, duplicate email, `/predict/live`, `/stats` auth, `/capture/status`, request logging |
 
 Tests use a temporary SQLite file (see `tests/conftest.py`) and the real bundled model.
 
-Frontend lint:
+Frontend lint (the ESLint config now parses JSX, so this works and passes):
 
 ```powershell
 npm run lint
@@ -669,7 +687,7 @@ npm run lint
 | `ModuleNotFoundError: config` | Uvicorn was started outside `Backend/`. `cd Backend` first |
 | `Extra inputs are not permitted` (VITE_API_URL) at startup | Started from the root folder, so pydantic-settings read the frontend `.env`. Start from `Backend/` |
 | `/health` shows `"model_loaded": false` | `Backend/model/*.json` / `*.pkl` are missing, or xgboost/scikit-learn versions differ. Reinstall the pinned requirements |
-| Sign-up shows **`[object Object]`** | The backend returned a 422 validation error (for example, an email with a reserved domain such as `.test` or `.local`, or a missing field). Use a normal address like `name@example.com`. (The UI prints the error list as an object; see Section 17) |
+| Sign-up says the part after the @-sign is reserved | The backend's email validator rejects reserved domains such as `.test` or `.local`. Use a normal address like `name@example.com` |
 | "Capture interface … not available to Scapy" | Npcap is missing, or was installed without loopback support. Reinstall Npcap with "Support loopback traffic" |
 | Capture starts but 0 flows | Flows had not finished inside the 10 s window, or no traffic hit port 8000. Generate more requests or raise `PCAP_FLUSH_INTERVAL_S` |
 | Dashboard says WebSocket disconnected | The backend is not running on 8000, or `VITE_WS_URL` is wrong |
@@ -681,21 +699,52 @@ npm run lint
 
 ## 17. Known limitations and observations
 
-Things noticed while studying and running the project. None of them stopped it from running.
+**Fixed on the `ui-redesign` branch:**
 
-1. **Error display on the auth form.** FastAPI 422 responses carry `detail` as a list, and `services/api.js` passes it to `new Error(...)`, so the UI shows `[object Object]`. Joining `detail[].msg` would show a readable message.
-2. **Flow direction can be reversed.** `pcap_to_csv` treats the first packet seen in each 10-second file as "forward". When a connection spans two capture files, the second file can see the server's reply first, giving rows with `src_port 8000` and an ephemeral `dst_port`. Since `Dst Port` is a model feature, this can affect predictions.
-3. **ML training code is not in the repo.** The `ml/*.py` scripts are placeholders. Only the trained artefacts exist.
-4. **Unauthenticated ingest endpoints.** `/predict/live` and `/predict/live/batch` need no token, so anyone who can reach the API can insert flow rows. That is fine on localhost, but protect them before exposing the server.
-5. **Default `SECRET_KEY`** is hard-coded in `config.py`. Override it in `Backend/.env` for anything beyond local use.
-6. **Python version.** The README says Python ≥ 3.9, but the pinned packages require Python ≤ 3.12 in practice.
-7. **`ganshield.db` and sample captures are committed** even though `.gitignore` lists the DB. Running the app modifies the DB, and the watcher's rotation deletes the committed sample PCAP/CSV files (restore them with `git restore Backend/pcap_output Backend/flow_output`).
-8. **Payload-blind by design.** Flow statistics cannot detect content-based attacks (for example, an SQLi string in a request body). The request-log channel gives visibility but is not fed to the model.
-9. **Geo map** relies on the free `ip-api.com` service (HTTP, rate-limited) and shows nothing for private/loopback IPs.
+- Auth errors showed `[object Object]`. The API client now turns FastAPI's validation list into a readable sentence.
+- Flow direction could be reversed when a connection spanned two capture files. Flows are now always oriented client to server, so `Dst Port` is the app's port as in CIC-IDS2018. A regression test covers it.
+- `requirements.txt` was UTF-16 without a byte-order mark, so `pip install -r` failed. It is now UTF-8.
+- The README said Python ≥ 3.9. It now says 3.10 to 3.12.
+- `ganshield.db` and sample captures were committed, and the capture rotation deleted the committed samples. Runtime output is now ignored by git and recreated by the app.
+- The backend logs a warning at startup when the built-in development `SECRET_KEY` is in use.
+- `npm run lint` could not parse JSX. Fixed, and the findings it then reported were fixed too.
+
+**Still open:**
+
+1. **ML training code is not in the repo.** The `ml/*.py` scripts are placeholders. Only the trained artefacts exist.
+2. **Unauthenticated ingest endpoints.** `/predict/live` and `/predict/live/batch` need no token, so anyone who can reach the API can insert flow rows. Fine on localhost, but protect them before exposing the server.
+3. **Default `SECRET_KEY`.** Set your own in `Backend/.env` before running anywhere but localhost.
+4. **Payload-blind by design.** Flow statistics cannot detect content-based attacks (for example, an SQLi string in a request body). The request log gives visibility but is not fed to the model.
+5. **Geo map** relies on the free `ip-api.com` service (HTTP, rate-limited) and shows nothing for private or loopback IPs.
 
 ---
 
-## 18. Glossary
+## 18. Which network is being monitored
+
+**Short answer: by default, only traffic to TCP port 8000 that travels over this computer's loopback adapter (127.0.0.1).**
+
+- **Interface.** `CAPTURE_INTERFACE` defaults to the Npcap **Loopback** adapter. Loopback only carries traffic that starts and ends on the same machine: your browser on this PC talking to the backend on this PC.
+- **Port filter.** The BPF filter `tcp port 8000` keeps only packets to or from the backend's port. The Vite site on port 5173 and all other traffic are ignored.
+- **Bind address.** The backend is started with `--host 127.0.0.1`, so other devices cannot even connect to it right now.
+
+So today the IDS sees requests you make from this computer to the API. It does not see your Wi-Fi network, other devices, or general internet traffic.
+
+### What would need to change to demonstrate attacks from other devices
+
+This is for planning only; none of it has been changed.
+
+1. **Let other devices reach the server.** Start the backend with `--host 0.0.0.0`, start Vite with `--host` (or serve the `dist/` build), and allow ports 8000 and 5173 through Windows Firewall on a private network.
+2. **Capture on the real adapter.** On the dashboard, pick your **Wi-Fi** or **Ethernet** adapter instead of Loopback before pressing Start capture. Loopback never sees packets from other machines.
+3. **Point the frontend at the LAN address.** Set `VITE_API_URL` and `VITE_WS_URL` to `http://<this-PC's-LAN-IP>:8000`, and add the frontend's LAN origin to `allow_origins` in `Backend/main.py`.
+4. **Monitor the port that is attacked.** Flood and slow-HTTP attacks should target port 8000 (or add the target port to `MONITORED_PORTS`). SSH/FTP brute-force classes only make sense if those services are running and their ports are monitored.
+5. **Harden first.** Set a real `SECRET_KEY` and protect `/predict/live` before exposing the server on a shared network.
+6. **Only attack machines you own**, on a network you control (for example a phone hotspot or an isolated router), with everyone involved agreeing to it. Running attack tools against other people's systems or a shared college network is illegal without permission.
+
+Public-internet demonstrations (people attacking from anywhere) would also need a public IP or a tunnel, and a cloud or VPS host would see far more unrelated scanning traffic. Keep it on a private network for a demo.
+
+---
+
+## 19. Glossary
 
 | Term | Meaning |
 |---|---|
