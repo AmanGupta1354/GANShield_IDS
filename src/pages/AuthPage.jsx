@@ -1,24 +1,31 @@
-import { AuthForm } from '../components/AuthForm';
-import ClickSpark from '../components/ClickSpark';
-import FlowFieldBackground from '@/components/ui/flow-field-background';
+import { AuthForm } from "../components/AuthForm";
+import { LogoMark } from "../components/Logo";
 
-export const AuthPage = () => {
-    return (
-        <div className="relative min-h-screen flex items-center justify-center overflow-hidden bg-background">
-            {/* Background */}
-            <div className="absolute inset-0 z-0">
-                <ClickSpark sparkColor="#e78a53" sparkSize={8} sparkRadius={18} sparkCount={6} duration={350} className="absolute inset-0">
-                    <FlowFieldBackground color="#d4a060" trailOpacity={0.07} speed={0.5} particleCount={350} />
-                </ClickSpark>
-            </div>
+const POINTS = [
+  "Start and stop packet capture on the app's own port.",
+  "See every flow labelled benign or attack, live, with a confidence score.",
+  "Trace sources on a map and filter the full flow log.",
+];
 
-            {/* Ambient glow */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full blur-[200px] opacity-[0.06] bg-primary pointer-events-none z-0" />
+export default function AuthPage() {
+  return (
+    <div className="grid min-h-screen pt-16 lg:grid-cols-[1fr_1fr]">
+      <div className="flex items-center justify-center px-4 py-12 md:px-8">
+        <AuthForm />
+      </div>
 
-            {/* Form */}
-            <div className="relative z-10 w-full max-w-sm px-4 pt-20 pb-8">
-                <AuthForm />
-            </div>
-        </div>
-    );
-};
+      <aside className="glass hidden border-y-0 border-r-0 lg:flex lg:flex-col lg:justify-center lg:px-16">
+        <LogoMark size={88} />
+        <h2 className="display mt-8 max-w-[28rem] text-[2.5rem]">Your traffic, classified as it arrives.</h2>
+        <ul className="mt-8 max-w-[28rem] space-y-4">
+          {POINTS.map((p) => (
+            <li key={p} className="flex gap-3 text-ink-muted">
+              <span className="mt-2 h-2 w-2 shrink-0 bg-signal" aria-hidden />
+              {p}
+            </li>
+          ))}
+        </ul>
+      </aside>
+    </div>
+  );
+}

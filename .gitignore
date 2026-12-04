@@ -27,3 +27,9 @@ Backend/ganshield.db
 *.sln
 *.sw?
 .env
+
+# Runtime output from live capture (regenerated on every run)
+Backend/pcap_output/
+Backend/flow_output/
+Backend/attack_log/
+.claude/

@@ -13,7 +13,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from config import settings
+from config import settings, DEFAULT_SECRET_KEY
 from database import init_db, get_db, SessionLocal, FlowLog, RequestLog, User
 from models import (
     UserCreate, Token, PredictionResult, LivePredictionPayload,
@@ -79,6 +79,11 @@ async def lifespan(app: FastAPI):
     logger.info(
         f"✅ Capture scoped to app traffic — filter: '{settings.CAPTURE_BPF_FILTER}'"
     )
+    if settings.SECRET_KEY == DEFAULT_SECRET_KEY:
+        logger.warning(
+            "⚠️  Using the built-in development SECRET_KEY. Set SECRET_KEY in "
+            "Backend/.env before exposing this server beyond localhost."
+        )
     yield
     packet_capture.stop()
     pcap_watcher_service.stop()

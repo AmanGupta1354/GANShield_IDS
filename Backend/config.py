@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import List
 
 BASE_DIR = Path(__file__).parent
+DEFAULT_SECRET_KEY = "ganshield-super-secret-key-change-in-prod"
 
 class Settings(BaseSettings):
     # App
@@ -12,7 +13,7 @@ class Settings(BaseSettings):
     PORT: int = 8000
 
     # JWT
-    SECRET_KEY: str = "ganshield-super-secret-key-change-in-prod"
+    SECRET_KEY: str = DEFAULT_SECRET_KEY
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
 

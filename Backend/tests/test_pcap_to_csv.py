@@ -41,3 +41,25 @@ def test_pcap_to_flows_scopes_to_monitored_ports():
         rows = pcap_to_flows(pcap_path, bpf_ports=[8000])
         assert len(rows) == 1
         assert rows[0]["Dst Port"] == 8000
+
+
+def test_flow_started_by_server_reply_is_oriented_client_to_server():
+    """A connection can span two capture windows, so the first packet in a
+    PCAP may be the server's reply. The flow must still be keyed
+    client -> server, with the app's port as "Dst Port"."""
+    with tempfile.TemporaryDirectory() as d:
+        pcap_path = str(Path(d) / "reply_first.pcap")
+        wrpcap(pcap_path, [
+            IP(src="10.0.0.1", dst="10.0.0.5") / TCP(sport=8000, dport=51000, flags="PA"),
+            IP(src="10.0.0.5", dst="10.0.0.1") / TCP(sport=51000, dport=8000, flags="A"),
+            IP(src="10.0.0.1", dst="10.0.0.5") / TCP(sport=8000, dport=51000, flags="FA"),
+        ])
+
+        rows = pcap_to_flows(pcap_path, bpf_ports=[8000])
+        assert len(rows) == 1
+        row = rows[0]
+        assert row["Dst Port"] == 8000
+        assert row["Src Port"] == 51000
+        assert row["Src IP"] == "10.0.0.5"
+        assert row["Tot Fwd Pkts"] == 1   # client -> server
+        assert row["Tot Bwd Pkts"] == 2   # server -> client

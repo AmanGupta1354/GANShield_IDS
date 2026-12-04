@@ -1,9 +1,18 @@
-export function fmtTime(ts) {
-  if (!ts) return "N/A";
-  const tsStr = ts.endsWith("Z") || ts.includes("+") ? ts : `${ts}Z`;
-  const d = new Date(tsStr);
-  if (Number.isNaN(d.getTime())) return "N/A";
-  return d.toLocaleString("en-GB", { hour12: false });
+/** Backend timestamps are UTC but may lack a zone suffix. Returns ms or null. */
+export function parseTs(ts) {
+  if (!ts) return null;
+  const str = ts.endsWith("Z") || ts.includes("+") ? ts : `${ts}Z`;
+  const t = new Date(str).getTime();
+  return Number.isNaN(t) ? null : t;
+}
+
+export function fmtTime(ts, timeOnly = false) {
+  const t = parseTs(ts);
+  if (t == null) return "N/A";
+  const d = new Date(t);
+  return timeOnly
+    ? d.toLocaleTimeString("en-GB", { hour12: false })
+    : d.toLocaleString("en-GB", { hour12: false });
 }
 
 export function fmtPct(value, digits = 1) {
@@ -17,6 +26,6 @@ export function fmtNum(value) {
 }
 
 export function na(value, formatter) {
-  if (value == null || value === undefined || value === "") return "N/A";
+  if (value == null || value === "") return "N/A";
   return formatter ? formatter(value) : value;
 }

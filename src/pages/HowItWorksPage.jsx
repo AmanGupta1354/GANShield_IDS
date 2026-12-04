@@ -1,126 +1,92 @@
-import { motion } from 'framer-motion';
-import { Shield, Activity, Database, Crosshair, Network, Cpu } from 'lucide-react';
-import { Footer } from '../components/Footer';
+import { Link } from "react-router-dom";
+import { Footer } from "../components/Footer";
+
+const STEPS = [
+  {
+    title: "Capture packets on the app's port",
+    body: "When you press Start capture, Scapy begins reading packets through Npcap. A BPF filter keeps only traffic to and from the monitored port (8000 by default), so nothing else on your network card is recorded. Every 10 seconds the buffered packets are written to a capture file.",
+    detail: "Backend/packet_capture.py",
+  },
+  {
+    title: "Rebuild each conversation as a flow",
+    body: "A watcher picks up every new capture file. Packets are grouped by source and destination address, port and protocol into two-way flows, always oriented from client to server. A flow ends on FIN or RST, or after 120 seconds of silence.",
+    detail: "Backend/pcap_watcher.py, Backend/pcap_to_csv.py",
+  },
+  {
+    title: "Measure 77 statistics per flow",
+    body: "For each flow GANShield computes packet counts and sizes in each direction, bytes and packets per second, the gaps between packets, TCP flag counts, header lengths, window sizes, and active and idle periods. These match the CICFlowMeter features used in the CSE-CIC-IDS2018 dataset.",
+    detail: "Saved to Backend/flow_output/ as CSV",
+  },
+  {
+    title: "Classify with XGBoost",
+    body: "The 77 numbers go to an XGBoost model trained on CSE-CIC-IDS2018. It returns one of 12 labels, benign or one of 11 attacks, and the probability of that label, shown as confidence.",
+    detail: "Backend/predictor.py, Backend/model/",
+  },
+  {
+    title: "Store and archive",
+    body: "Every verdict is written to SQLite with the source and destination and the raw features. If a capture contained any attack, its packets and flow table are moved to attack_log/ and kept. Otherwise only the newest five captures are kept.",
+    detail: "Backend/ganshield.db, Backend/attack_log/",
+  },
+  {
+    title: "Stream to the dashboard",
+    body: "Each verdict is pushed over a WebSocket to every open dashboard. Counters, the traffic chart, the source map and the flow log update within seconds of the packets arriving.",
+    detail: "ws://localhost:8000/ws/live",
+  },
+];
 
 export default function HowItWorksPage() {
-    return (
-        <div className="min-h-screen bg-background text-foreground flex flex-col font-mono pt-24 selection:bg-primary selection:text-primary-foreground">
-            <main className="flex-1 max-w-5xl mx-auto px-4 md:px-8 py-12">
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5 }}
-                    className="text-center mb-16"
-                >
-                    <h1 className="text-4xl md:text-5xl font-bold tracking-tighter text-primary mb-4">
-                        HOW GANSHIELD WORKS
-                    </h1>
-                    <p className="text-muted-foreground text-sm uppercase tracking-widest max-w-2xl mx-auto leading-relaxed">
-                        The architecture behind our AI-driven network anomaly detection system. We use advanced machine learning to distinguish between benign traffic and sophisticated attacks in real-time.
-                    </p>
-                </motion.div>
+  return (
+    <div className="min-h-screen pt-16 text-ink">
+      <main className="mx-auto max-w-[1000px] px-4 py-16 md:px-8">
+        <h1 className="display text-[2.5rem] sm:text-[3.25rem]">How it works</h1>
+        <p className="mt-5 max-w-[40rem] text-[1.0625rem] leading-relaxed text-ink-muted">
+          Everything below happens inside one FastAPI server process. A packet that reaches the app becomes a
+          verdict on the dashboard in about 10 to 20 seconds.
+        </p>
 
-                <div className="space-y-12 relative before:absolute before:inset-0 before:ml-5 md:before:left-1/2 md:before:-translate-x-1/2 md:before:ml-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-border before:to-transparent">
-                    {/* Step 1 (Card on Left) */}
-                    <div className="relative flex items-center w-full">
-                        <div className="hidden md:block md:w-[calc(50%-2.5rem)]">
-                            <div className="p-4 rounded-xl border border-border bg-card/50 hover:bg-card hover:border-primary/30 transition-all text-right">
-                                <div className="flex items-center justify-end gap-2 mb-2">
-                                    <h3 className="font-bold text-lg">Packet Interception</h3>
-                                    <span className="text-[10px] font-bold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded">Phase 01</span>
-                                </div>
-                                <p className="text-sm text-muted-foreground leading-relaxed">
-                                    GANShield passively monitors network interfaces in promiscuous mode. It captures raw packets without interrupting normal traffic flow, creating a real-time data stream of all incoming and outgoing connections.
-                                </p>
-                            </div>
-                        </div>
-                        <div className="absolute left-0 md:left-1/2 md:-translate-x-1/2 flex items-center justify-center w-10 h-10 rounded-full border border-primary/50 bg-background shadow-[0_0_15px_rgba(var(--primary-rgb),0.2)] text-primary z-10">
-                            <Network size={18} />
-                        </div>
-                        <div className="w-full pl-14 md:hidden">
-                            <div className="p-4 rounded-xl border border-border bg-card/50 hover:bg-card hover:border-primary/30 transition-all">
-                                <div className="flex items-center gap-2 mb-2">
-                                    <span className="text-[10px] font-bold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded">Phase 01</span>
-                                    <h3 className="font-bold text-lg">Packet Interception</h3>
-                                </div>
-                                <p className="text-sm text-muted-foreground leading-relaxed">
-                                    GANShield passively monitors network interfaces in promiscuous mode. It captures raw packets without interrupting normal traffic flow, creating a real-time data stream of all incoming and outgoing connections.
-                                </p>
-                            </div>
-                        </div>
-                        <div className="hidden md:block md:w-[calc(50%-2.5rem)] ml-auto" />
-                    </div>
+        <ol className="mt-14 border-l-2 border-line">
+          {STEPS.map((s, i) => (
+            <li key={s.title} className="relative pb-12 pl-8 last:pb-0 sm:pl-12">
+              <span
+                className="num absolute -left-[1.0625rem] top-0 grid h-8 w-8 place-items-center rounded-full border-2 border-signal bg-bg text-sm font-bold"
+                aria-hidden
+              >
+                {i + 1}
+              </span>
+              <h2 className="display-narrow text-[1.5rem]">{s.title}</h2>
+              <p className="mt-3 max-w-[42rem] leading-relaxed text-ink-muted">{s.body}</p>
+              <p className="mt-3 text-sm text-ink-faint">{s.detail}</p>
+            </li>
+          ))}
+        </ol>
 
-                    {/* Step 2 (Card on Right) */}
-                    <div className="relative flex items-center w-full">
-                        <div className="hidden md:block md:w-[calc(50%-2.5rem)]" />
-                        <div className="absolute left-0 md:left-1/2 md:-translate-x-1/2 flex items-center justify-center w-10 h-10 rounded-full border border-cyan-500/50 bg-background shadow-[0_0_15px_rgba(6,182,212,0.2)] text-cyan-400 z-10">
-                            <Activity size={18} />
-                        </div>
-                        <div className="w-full pl-14 md:pl-0 md:w-[calc(50%-2.5rem)] ml-auto">
-                            <div className="p-4 rounded-xl border border-border bg-card/50 hover:bg-card hover:border-cyan-500/30 transition-all">
-                                <div className="flex items-center gap-2 mb-2">
-                                    <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider bg-cyan-500/10 px-2 py-0.5 rounded">Phase 02</span>
-                                    <h3 className="font-bold text-lg">Flow Feature Extraction</h3>
-                                </div>
-                                <p className="text-sm text-muted-foreground leading-relaxed">
-                                    Raw packets are aggregated into bidirectional flows. Statistical features like packet size variance, inter-arrival times, and flag frequencies are calculated on the fly using CICFlowMeter logic, generating a rich feature vector for ML analysis.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+        <section className="panel mt-16 p-6 sm:p-8">
+          <h2 className="display-narrow text-[1.5rem]">What it can and cannot see</h2>
+          <div className="mt-4 grid gap-6 sm:grid-cols-2">
+            <div>
+              <h3 className="font-bold text-safe">Can see</h3>
+              <p className="mt-2 leading-relaxed text-ink-muted">
+                The shape of traffic: sizes, timing, flags and rates. That works even for HTTPS, because none of it
+                needs the encrypted content. Floods, slow-connection attacks and brute-force logins all have a
+                distinctive shape.
+              </p>
+            </div>
+            <div>
+              <h3 className="font-bold text-danger">Cannot see</h3>
+              <p className="mt-2 leading-relaxed text-ink-muted">
+                What is inside a request. An SQL injection string in a form field looks like a normal request to a
+                flow-based model. The separate request log records method, path and status for that reason.
+              </p>
+            </div>
+          </div>
+        </section>
 
-                    {/* Step 3 (Card on Left) */}
-                    <div className="relative flex items-center w-full">
-                        <div className="hidden md:block md:w-[calc(50%-2.5rem)]">
-                            <div className="p-4 rounded-xl border border-border bg-card/50 hover:bg-card hover:border-violet-500/30 transition-all text-right">
-                                <div className="flex items-center justify-end gap-2 mb-2">
-                                    <h3 className="font-bold text-lg">AI Inference Engine</h3>
-                                    <span className="text-[10px] font-bold text-violet-400 uppercase tracking-wider bg-violet-500/10 px-2 py-0.5 rounded">Phase 03</span>
-                                </div>
-                                <p className="text-sm text-muted-foreground leading-relaxed">
-                                    The flow features are fed into our Generative Adversarial Network (GAN) trained on diverse threat datasets. The discriminator evaluates the flow instantly, assigning a confidence score and identifying the specific vector (e.g., DDoS, Bruteforce, SQLi).
-                                </p>
-                            </div>
-                        </div>
-                        <div className="absolute left-0 md:left-1/2 md:-translate-x-1/2 flex items-center justify-center w-10 h-10 rounded-full border border-violet-500/50 bg-background shadow-[0_0_15px_rgba(139,92,246,0.2)] text-violet-400 z-10">
-                            <Cpu size={18} />
-                        </div>
-                        <div className="w-full pl-14 md:hidden">
-                            <div className="p-4 rounded-xl border border-border bg-card/50 hover:bg-card hover:border-violet-500/30 transition-all">
-                                <div className="flex items-center gap-2 mb-2">
-                                    <span className="text-[10px] font-bold text-violet-400 uppercase tracking-wider bg-violet-500/10 px-2 py-0.5 rounded">Phase 03</span>
-                                    <h3 className="font-bold text-lg">AI Inference Engine</h3>
-                                </div>
-                                <p className="text-sm text-muted-foreground leading-relaxed">
-                                    The flow features are fed into our Generative Adversarial Network (GAN) trained on diverse threat datasets. The discriminator evaluates the flow instantly, assigning a confidence score and identifying the specific vector (e.g., DDoS, Bruteforce, SQLi).
-                                </p>
-                            </div>
-                        </div>
-                        <div className="hidden md:block md:w-[calc(50%-2.5rem)] ml-auto" />
-                    </div>
-
-                    {/* Step 4 (Card on Right) */}
-                    <div className="relative flex items-center w-full">
-                        <div className="hidden md:block md:w-[calc(50%-2.5rem)]" />
-                        <div className="absolute left-0 md:left-1/2 md:-translate-x-1/2 flex items-center justify-center w-10 h-10 rounded-full border border-rose-500/50 bg-background shadow-[0_0_15px_rgba(244,63,94,0.2)] text-rose-500 z-10">
-                            <Crosshair size={18} />
-                        </div>
-                        <div className="w-full pl-14 md:pl-0 md:w-[calc(50%-2.5rem)] ml-auto">
-                            <div className="p-4 rounded-xl border border-border bg-card/50 hover:bg-card hover:border-rose-500/30 transition-all">
-                                <div className="flex items-center gap-2 mb-2">
-                                    <span className="text-[10px] font-bold text-rose-500 uppercase tracking-wider bg-rose-500/10 px-2 py-0.5 rounded">Phase 04</span>
-                                    <h3 className="font-bold text-lg">Real-Time Alerting</h3>
-                                </div>
-                                <p className="text-sm text-muted-foreground leading-relaxed">
-                                    If an attack is detected, the event is immediately pushed to the GANShield Dashboard via WebSocket. Geolocation data is appended, allowing security analysts to visualize the threat origin and vector instantaneously.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </main>
-            <Footer />
+        <div className="mt-12 flex flex-wrap gap-3">
+          <Link to="/auth?mode=signup" className="btn btn-primary">Create an account</Link>
+          <Link to="/about" className="btn btn-ghost">About the project</Link>
         </div>
-    );
+      </main>
+      <Footer />
+    </div>
+  );
 }

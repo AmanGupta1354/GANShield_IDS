@@ -3,7 +3,7 @@ import { fetchGeoBatch } from "../services/api";
 
 export function useIpGeolocation(logs) {
   const [geoByIp, setGeoByIp] = useState({});
-  const [geoLoading, setGeoLoading] = useState(false);
+  const [loadedKey, setLoadedKey] = useState("");
   const [geoError, setGeoError] = useState(null);
 
   const ipKey = useMemo(() => {
@@ -20,24 +20,26 @@ export function useIpGeolocation(logs) {
     if (!ips.length) return undefined;
 
     let cancelled = false;
-    setGeoLoading(true);
-    setGeoError(null);
 
     fetchGeoBatch(ips)
       .then((data) => {
-        if (!cancelled) setGeoByIp((prev) => ({ ...prev, ...data }));
+        if (cancelled) return;
+        setGeoByIp((prev) => ({ ...prev, ...data }));
+        setGeoError(null);
       })
       .catch((err) => {
         if (!cancelled) setGeoError(err.message);
       })
       .finally(() => {
-        if (!cancelled) setGeoLoading(false);
+        if (!cancelled) setLoadedKey(ipKey);
       });
 
     return () => {
       cancelled = true;
     };
   }, [ipKey]);
+
+  const geoLoading = !!ipKey && loadedKey !== ipKey;
 
   const enrichedLogs = useMemo(
     () =>
