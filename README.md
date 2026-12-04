@@ -223,7 +223,7 @@ it is not required for the live pipeline.
 
 - **Node.js** `>= 18.x` — [Download](https://nodejs.org/)
 - **npm** `>= 9.x` *(comes with Node.js)*
-- **Python** `>= 3.9`
+- **Python** `3.10 – 3.12` (3.11 recommended; the pinned numpy/pydantic builds have no Python 3.13 wheels)
 - **Git** — [Download](https://git-scm.com/)
 - **Npcap** — [Download](https://npcap.com/) *(Required for Windows packet capture)*
 

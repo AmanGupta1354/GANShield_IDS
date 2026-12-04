@@ -176,13 +176,34 @@ def pcap_to_flows(pcap_path, bpf_ports=None) -> list:
             bk = (dip, sip, dp, sp, proto)
             if fk in flows:   key, is_fwd = fk, True
             elif bk in flows: key, is_fwd = bk, False
+            elif _is_server_reply(sp, dp, ports):
+                # First packet we saw is the server's reply (the connection
+                # started in an earlier capture window). Orient the flow
+                # client -> server anyway, so "Dst Port" is the app's port
+                # like it is in CIC-IDS2018, not the client's ephemeral port.
+                key, is_fwd = bk, False; flows[key] = _new_flow(*key)
             else:             key, is_fwd = fk, True; flows[key] = _new_flow(*key)
             fd = flows[key]
             if ts - fd["last_ts"] > FLOW_TIMEOUT_US:
-                flows[key] = _new_flow(*key); fd = flows[key]; is_fwd = True
+                flows[key] = _new_flow(*key); fd = flows[key]
             _update(fd, is_fwd, plen, payload, ih+th+uh, flags, win, ts)
 
     return [r for r in (_to_row(k, v) for k, v in flows.items()) if r]
+
+
+def _is_server_reply(sp: int, dp: int, ports) -> bool:
+    """True when the packet comes FROM a monitored (server) port and goes to
+    a port that is not monitored, i.e. it travels server -> client."""
+    server_ports = ports if ports is not None else _default_server_ports()
+    return sp in server_ports and dp not in server_ports
+
+
+def _default_server_ports() -> set:
+    try:
+        from config import settings
+        return set(settings.MONITORED_PORTS or [settings.PORT])
+    except Exception:
+        return set()
 
 
 def write_flows_csv(rows: list, csv_path: str) -> int:
