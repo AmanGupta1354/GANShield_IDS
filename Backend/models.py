@@ -1,4 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field
+from typing_extensions import Annotated
 from typing import Optional, List
 from datetime import datetime
 
@@ -21,6 +22,13 @@ class TokenData(BaseModel):
 
 class GeoBatchRequest(BaseModel):
     ips: List[str]
+
+
+Port = Annotated[int, Field(ge=1, le=65535)]
+
+
+class MonitoredPortsRequest(BaseModel):
+    ports: List[Port] = Field(min_length=1, max_length=20)
 
 # Prediction
 class FlowFeatures(BaseModel):

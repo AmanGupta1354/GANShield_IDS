@@ -3,7 +3,8 @@ import { AlertTriangle, Play, RefreshCw, Square } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useLiveDetection } from "../hooks/useLiveDetection";
 import { useIpGeolocation } from "../hooks/useIpGeolocation";
-import { resetBenignLogs } from "../services/api";
+import { resetBenignLogs, setMonitoredPorts } from "../services/api";
+import { parsePorts, samePorts } from "@/lib/ports";
 import { displayLabel, fmtNum, fmtPct, fmtTime, na } from "@/lib/format";
 import { RANGES, buildTraffic } from "@/lib/traffic";
 import ThreatWorldMap from "@/components/dashboard/ThreatWorldMap";
@@ -71,6 +72,8 @@ export default function Dashboard() {
     startCapture, stopCapture, clearLiveEvents, refresh,
   } = useLiveDetection();
   const [selectedInterface, setSelectedInterface] = useState("");
+  // null = not edited, so the field mirrors the server's current ports.
+  const [portsDraft, setPortsDraft] = useState(null);
   const [selectedLogId, setSelectedLogId] = useState(null);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [range, setRange] = useState("hour");
@@ -99,6 +102,24 @@ export default function Dashboard() {
   const avgConfidence = liveEvents.length
     ? liveEvents.reduce((acc, ev) => acc + ev.confidence, 0) / liveEvents.length
     : null;
+
+  const currentPorts = captureStatus?.monitored_ports ?? [];
+  const portsText = portsDraft ?? currentPorts.join(", ");
+
+  const handleStart = async () => {
+    const { ports, error: portsError } = parsePorts(portsText);
+    if (portsError) {
+      window.alert(`Monitored ports: ${portsError}`);
+      return;
+    }
+    try {
+      if (!samePorts(ports, currentPorts)) await setMonitoredPorts(ports);
+      setPortsDraft(null);
+      await startCapture(selectedInterface || null);
+    } catch (e) {
+      window.alert(`Could not start capture: ${e.message}`);
+    }
+  };
 
   const handleResetBenign = async () => {
     if (!window.confirm("Delete all benign flows from the database? Attack records are kept.")) return;
@@ -170,12 +191,24 @@ export default function Dashboard() {
                 </select>
               </label>
             )}
+            <label className="flex items-center gap-2 text-sm text-ink-muted">
+              Ports
+              <input
+                type="text"
+                inputMode="numeric"
+                value={portsText}
+                onChange={(e) => setPortsDraft(e.target.value)}
+                disabled={isCapturing}
+                className="field h-10 w-28 text-sm"
+                title="TCP ports to capture, separated by commas. Applied when capture starts."
+              />
+            </label>
             {isCapturing ? (
               <button type="button" onClick={stopCapture} className="btn btn-danger">
                 <Square size={14} fill="currentColor" /> Stop capture
               </button>
             ) : (
-              <button type="button" onClick={() => startCapture(selectedInterface || null)} className="btn btn-primary">
+              <button type="button" onClick={handleStart} className="btn btn-primary">
                 <Play size={14} fill="currentColor" /> Start capture
               </button>
             )}

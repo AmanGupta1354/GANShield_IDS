@@ -234,9 +234,11 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
 - **How to start:** require a token on connect; drop/coalesce messages when a
   client is slow.
 
-### 3.3 Config hardening — CORS ✅ done
-- **Done:** origins come from `CORS_ORIGINS` in settings. Still open:
-  changing monitored ports without a restart.
+### 3.3 Config hardening — ✅ Done
+- **Done:** origins come from `CORS_ORIGINS` in settings, and
+  `PUT /capture/ports` (dashboard "Ports" field) changes the monitored ports
+  while capture is stopped. Runtime only; set `MONITORED_PORTS` in `.env` to
+  persist.
 - **What:** CORS origins are hardcoded in `main.py`; `MONITORED_PORTS` and the
   capture interface are only settable via `.env`/restart.
 - **How to start:** move CORS origins to settings; consider a settings endpoint

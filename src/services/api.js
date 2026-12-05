@@ -96,6 +96,15 @@ export async function predictSingle(features) {
 }
 
 // ─── Capture Control ───────────────────────────────────────────
+export async function setMonitoredPorts(ports) {
+  const res = await fetch(`${BASE_URL}/capture/ports`, {
+    method: "PUT",
+    headers: authHeaders(),
+    body: JSON.stringify({ ports }),
+  });
+  return handleResponse(res);
+}
+
 export async function startCapture(networkInterface = null) {
   const params = networkInterface ? `?interface=${networkInterface}` : "";
   const res = await fetch(`${BASE_URL}/capture/start${params}`, {

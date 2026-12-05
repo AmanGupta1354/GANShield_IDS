@@ -21,7 +21,7 @@ from database import (
 from models import (
     UserCreate, Token, PredictionResult, LivePredictionPayload,
     BatchPredictionRequest, DashboardStats, FlowFeatures, GeoBatchRequest,
-    MAX_BATCH_FLOWS,
+    MAX_BATCH_FLOWS, MonitoredPortsRequest,
 )
 from geo import lookup_ip, lookup_ips
 from auth import (
@@ -505,6 +505,21 @@ def stop_capture(current_user: User = Depends(get_current_user)):
     packet_capture.stop()
     pcap_watcher_service.stop()
     return {"status": "stopped"}
+
+
+@app.put("/capture/ports")
+def set_monitored_ports(
+    body: MonitoredPortsRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Change which TCP ports are captured, without restarting the server.
+    Only while capture is stopped; the new filter applies on the next start.
+    Not persisted: set MONITORED_PORTS in Backend/.env to keep it."""
+    if packet_capture.is_running():
+        raise HTTPException(status_code=409, detail="Stop capture before changing monitored ports")
+    settings.MONITORED_PORTS = sorted(set(body.ports))
+    packet_capture.bpf_filter = settings.CAPTURE_BPF_FILTER
+    return {"monitored_ports": settings.MONITORED_PORTS, "bpf_filter": packet_capture.bpf_filter}
 
 
 @app.get("/capture/status")

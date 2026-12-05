@@ -119,3 +119,28 @@ def test_logs_after_id_returns_only_newer_rows(client, auth_headers, zero_featur
     after = client.get(f"/logs?after_id={newest[1]['id']}", headers=auth_headers).json()
     assert [r["id"] for r in after] == [newest[0]["id"]]
     assert client.get(f"/logs?after_id={newest[0]['id']}", headers=auth_headers).json() == []
+
+
+def test_set_monitored_ports_updates_filter(client, auth_headers, monkeypatch):
+    import main
+    monkeypatch.setattr(main.settings, "MONITORED_PORTS", [8000])
+    monkeypatch.setattr(main.packet_capture, "bpf_filter", "tcp port 8000")
+    resp = client.put("/capture/ports", json={"ports": [8080, 8000, 8080]}, headers=auth_headers)
+    assert resp.status_code == 200
+    assert resp.json() == {"monitored_ports": [8000, 8080],
+                           "bpf_filter": "tcp port 8000 or tcp port 8080"}
+    status = client.get("/capture/status", headers=auth_headers).json()
+    assert status["monitored_ports"] == [8000, 8080]
+
+
+def test_set_monitored_ports_validation_and_auth(client, auth_headers, monkeypatch):
+    import main
+    monkeypatch.setattr(main.settings, "MONITORED_PORTS", [8000])
+    assert client.put("/capture/ports", json={"ports": [8000]}).status_code == 401
+    for bad in ([], [0], [70000], list(range(1, 22))):
+        resp = client.put("/capture/ports", json={"ports": bad}, headers=auth_headers)
+        assert resp.status_code == 422, bad
+    monkeypatch.setattr(main.packet_capture, "is_running", lambda: True)
+    resp = client.put("/capture/ports", json={"ports": [9000]}, headers=auth_headers)
+    assert resp.status_code == 409
+    assert main.settings.MONITORED_PORTS == [8000]
