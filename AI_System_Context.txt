@@ -10,7 +10,7 @@ GANShield-IDS is a full-stack, AI-powered Intrusion Detection System (IDS) that 
 - **Dataset:** Trained on the CICIDS2018 dataset.
 - **Classes:** 12 categories: Benign, Bot, DDoS attacks-LOIC-HTTP, DoS attacks-GoldenEye, DoS attacks-Hulk, DoS attacks-SlowHTTPTest, DoS attacks-Slowloris, FTP-BruteForce, Infilteration, SFTP-BruteForce, SQL Injection, SSH-Bruteforce.
 - **Preprocessing:** `LabelEncoder` decodes numerical predictions back into human-readable attack labels.
-- **Inference Engine:** `Backend/predictor.py` loads the `.json` XGBoost model and `.pkl` label encoder, and exposes `predict()` / `predict_batch()` over a fixed 77-column feature vector (`FEATURE_COLUMNS`). This module was NOT changed when the traffic source changed — only what feeds it changed.
+- **Inference Engine:** `Backend/predictor.py` loads the `.json` XGBoost model and `.pkl` label encoder, and exposes `predict()` / `predict_batch()` over a fixed 78-column feature vector (`FEATURE_COLUMNS`). This module was NOT changed when the traffic source changed — only what feeds it changed.
 
 ## 3. Traffic Source: scoped to THIS application, not the whole NIC
 The system does not sniff arbitrary network traffic. `Backend/config.py`'s `settings.MONITORED_PORTS` (default `[8000]`) defines which port(s) this app listens on, and `settings.CAPTURE_BPF_FILTER` builds a BPF filter string (e.g. `"tcp port 8000"`) from it. `Backend/packet_capture.py` passes that filter to Scapy's `sniff(..., filter=...)`, so only packets addressed to/from this app's own port(s) are ever captured — this is the mechanism behind "monitor traffic entering the website/application" rather than the whole Wi-Fi adapter.

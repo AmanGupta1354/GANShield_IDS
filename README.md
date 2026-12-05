@@ -313,8 +313,14 @@ The suite covers: BPF filter construction (`test_config.py`), the CICFlowMeter-s
 column mapping and end-to-end predict-and-persist pipeline (`test_pipeline.py`),
 PCAP → flow-row extraction and port scoping (`test_pcap_to_csv.py`), and the
 FastAPI routes including auth, `/predict/live`, `/stats`, `/capture/status`,
-and `/requests/logs` (`test_main.py`). Tests use a temp SQLite file and the
-real bundled model — no mocking of the ML pipeline.
+and `/requests/logs` (`test_main.py`), log retention (`test_retention.py`),
+geolocation (`test_geo.py`) and the predictor contract (`test_predictor.py`).
+Tests use a temp SQLite file and the real bundled model — no mocking of the
+ML pipeline.
+
+Frontend helper tests use Node's built-in runner (`npm test`), and
+`python ml/check_model.py` checks the bundled model against the serving
+contract. CI (`.github/workflows/ci.yml`) runs all of these on every push.
 
 **To validate the new traffic source manually:**
 1. Start the server (`uvicorn main:app --port 8000`) and log in via the dashboard.
@@ -372,6 +378,7 @@ python train.py         # Retrain from scratch (if needed)
 | **Build** | `npm run build` | Bundle for production |
 | **Preview** | `npm run preview` | Preview production build |
 | **Lint** | `npm run lint` | Run ESLint checks |
+| **Test** | `npm test` | Run frontend unit tests (Node test runner) |
 
 ---
 
