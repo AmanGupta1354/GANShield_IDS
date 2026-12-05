@@ -36,11 +36,11 @@ export async function loginUser(email, password) {
   return data;
 }
 
-export async function registerUser(name, email, password) {
+export async function registerUser(name, email, password, inviteCode = "") {
   const res = await fetch(`${BASE_URL}/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, email, password }),
+    body: JSON.stringify({ name, email, password, invite_code: inviteCode || null }),
   });
   const data = await handleResponse(res);
   localStorage.setItem("ganshield_token", data.access_token);

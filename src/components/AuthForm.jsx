@@ -32,7 +32,7 @@ function Field({ id, label, type = "text", hint, ...rest }) {
 export function AuthForm() {
   const [params, setParams] = useSearchParams();
   const isLogin = params.get("mode") !== "signup";
-  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", invite: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
@@ -50,7 +50,7 @@ export function AuthForm() {
     setError("");
     try {
       if (isLogin) await loginUser(form.email, form.password);
-      else await registerUser(form.name, form.email, form.password);
+      else await registerUser(form.name, form.email, form.password, form.invite.trim());
       navigate("/dashboard");
     } catch (err) {
       setError(err.message || "Something went wrong. Check the backend is running on port 8000.");
@@ -85,6 +85,16 @@ export function AuthForm() {
           autoComplete={isLogin ? "current-password" : "new-password"}
           hint={isLogin ? undefined : "At least 6 characters."}
         />
+        {!isLogin && (
+          <Field
+            id="invite"
+            label="Invite code (optional)"
+            value={form.invite}
+            onChange={onChange}
+            autoComplete="off"
+            hint="Not needed for the first account on a new server, which becomes the admin."
+          />
+        )}
 
         {error && (
           <p role="alert" className="rounded-lg border border-danger/40 bg-danger-wash px-3 py-2.5 text-sm text-danger">

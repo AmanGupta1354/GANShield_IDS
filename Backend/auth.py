@@ -1,3 +1,6 @@
+import threading
+import time
+from collections import deque
 from datetime import datetime, timedelta
 from typing import Optional
 from jose import JWTError, jwt
@@ -73,3 +76,63 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
+
+
+async def get_current_admin(current_user: User = Depends(get_current_user)) -> User:
+    """Like get_current_user, but only for accounts with the admin role."""
+    if not current_user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only an admin can do this",
+        )
+    return current_user
+
+
+class LoginRateLimiter:
+    """Counts failed logins per key (client IP) in a sliding window. In-memory,
+    so it resets on restart and is per process — enough to stop a single
+    client from guessing passwords at full speed."""
+
+    MAX_KEYS = 10_000
+
+    def __init__(self):
+        self._failures = {}
+        self._lock = threading.Lock()
+
+    def _recent(self, key: str, now: float) -> deque:
+        q = self._failures.get(key)
+        if q is None:
+            return deque()
+        while q and now - q[0] >= settings.LOGIN_WINDOW_S:
+            q.popleft()
+        if not q:
+            del self._failures[key]
+        return q
+
+    def retry_after(self, key: str) -> int:
+        """Seconds until key may try again, or 0 if it is not blocked."""
+        if settings.LOGIN_MAX_FAILURES <= 0:
+            return 0
+        now = time.monotonic()
+        with self._lock:
+            q = self._recent(key, now)
+            if len(q) < settings.LOGIN_MAX_FAILURES:
+                return 0
+            return max(1, int(settings.LOGIN_WINDOW_S - (now - q[0])) + 1)
+
+    def record_failure(self, key: str):
+        now = time.monotonic()
+        with self._lock:
+            if key not in self._failures and len(self._failures) >= self.MAX_KEYS:
+                self._failures.pop(next(iter(self._failures)))
+            self._failures.setdefault(key, deque()).append(now)
+
+    def reset(self, key: str = None):
+        with self._lock:
+            if key is None:
+                self._failures.clear()
+            else:
+                self._failures.pop(key, None)
+
+
+login_limiter = LoginRateLimiter()

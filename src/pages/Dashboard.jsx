@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Play, RefreshCw, Square } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useLiveDetection } from "../hooks/useLiveDetection";
 import { useIpGeolocation } from "../hooks/useIpGeolocation";
-import { resetBenignLogs, setMonitoredPorts } from "../services/api";
+import { getMe, resetBenignLogs, setMonitoredPorts } from "../services/api";
 import { parsePorts, samePorts } from "@/lib/ports";
 import { displayLabel, fmtNum, fmtPct, fmtTime, na } from "@/lib/format";
 import { RANGES, buildTraffic } from "@/lib/traffic";
@@ -72,6 +72,12 @@ export default function Dashboard() {
     startCapture, stopCapture, clearLiveEvents, refresh,
   } = useLiveDetection();
   const [selectedInterface, setSelectedInterface] = useState("");
+  // null until /auth/me answers; only admins get the capture controls.
+  const [isAdmin, setIsAdmin] = useState(null);
+
+  useEffect(() => {
+    getMe().then((me) => setIsAdmin(!!me.is_admin)).catch(() => setIsAdmin(false));
+  }, []);
   // null = not edited, so the field mirrors the server's current ports.
   const [portsDraft, setPortsDraft] = useState(null);
   const [selectedLogId, setSelectedLogId] = useState(null);
@@ -181,7 +187,10 @@ export default function Dashboard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {interfaces.length > 0 && (
+            {isAdmin === false && (
+              <p className="text-sm text-ink-muted">View-only account. An admin controls capture.</p>
+            )}
+            {isAdmin && interfaces.length > 0 && (
               <label className="flex items-center gap-2 text-sm text-ink-muted">
                 <span className="sr-only">Network interface</span>
                 <select
@@ -197,6 +206,7 @@ export default function Dashboard() {
                 </select>
               </label>
             )}
+            {isAdmin && (
             <label className="flex items-center gap-2 text-sm text-ink-muted">
               Ports
               <input
@@ -209,7 +219,8 @@ export default function Dashboard() {
                 title="TCP ports to capture, separated by commas. Applied when capture starts."
               />
             </label>
-            {isCapturing ? (
+            )}
+            {isAdmin && (isCapturing ? (
               <button type="button" onClick={stopCapture} className="btn btn-danger">
                 <Square size={14} fill="currentColor" /> Stop capture
               </button>
@@ -217,13 +228,15 @@ export default function Dashboard() {
               <button type="button" onClick={handleStart} className="btn btn-primary">
                 <Play size={14} fill="currentColor" /> Start capture
               </button>
-            )}
+            ))}
             <button type="button" onClick={refresh} className="btn btn-ghost w-10 px-0" aria-label="Refresh data" title="Refresh data">
               <RefreshCw size={16} />
             </button>
-            <button type="button" onClick={handleResetBenign} className="btn btn-ghost">
-              Clear benign flows
-            </button>
+            {isAdmin && (
+              <button type="button" onClick={handleResetBenign} className="btn btn-ghost">
+                Clear benign flows
+              </button>
+            )}
           </div>
         </div>
 

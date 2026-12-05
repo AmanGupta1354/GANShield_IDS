@@ -41,7 +41,7 @@ This is deliberately a **network-flow-level** capture rather than a TLS-terminat
 
 - 🌑 **Dark Mode UI** with orange/amber neon accent palette
 - 🎞️ **Smooth Animations** powered by Framer Motion
-- 🔐 **JWT Auth Flow** — Login & Sign-up with secure token storage
+- 🔐 **JWT Auth Flow** — the first account is the admin; later sign-ups need an invite code (`INVITE_CODE`) and are view-only; failed logins are rate-limited
 - 📊 **Analytics Dashboard** with real-time charts (Recharts)
 - 🌐 **Landing Page** with hero section, feature grid, social proof & footer
 - 💫 **Micro-animations** — Spinning Shield, Glowing Effects, Display Cards, Text Scramble
@@ -355,22 +355,25 @@ python train.py         # Retrain from scratch (if needed)
 
 ## 🌐 API Reference
 
+✅ = any signed-in account, 🔑 admin = admin account only.
+
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
-| `POST` | `/auth/register` | ❌ | Register new user |
+| `POST` | `/auth/register` | ❌ | Register (first account = admin; then needs `invite_code` unless `ALLOW_OPEN_REGISTRATION`) |
 | `POST` | `/auth/login` | ❌ | Login, returns JWT |
 | `GET` | `/auth/me` | ✅ | Current user info |
-| `POST` | `/predict/live` | ✅ | Ingest one flow: predict, store, broadcast (live capture ingests in-process instead) |
-| `POST` | `/predict/live/batch` | ✅ | Ingest a batch of flows |
+| `POST` | `/predict/live` | 🔑 admin | Ingest one flow: predict, store, broadcast (live capture ingests in-process instead) |
+| `POST` | `/predict/live/batch` | 🔑 admin | Ingest a batch of flows |
 | `POST` | `/predict/single` | ✅ | Manual single prediction |
 | `POST` | `/predict/batch` | ✅ | Batch prediction |
 | `GET` | `/stats` | ✅ | Dashboard stats + top attacks (SQL-aggregated) |
 | `GET` | `/logs` | ✅ | Flow history (filterable) |
 | `GET` | `/requests/logs` | ✅ | Application-layer HTTP request log |
-| `POST` | `/capture/start` | ✅ | Start port-scoped Scapy capture + pipeline |
-| `POST` | `/capture/stop` | ✅ | Stop capture pipeline |
+| `DELETE` | `/logs/benign` | 🔑 admin | Delete all benign flow rows |
+| `POST` | `/capture/start` | 🔑 admin | Start port-scoped Scapy capture + pipeline |
+| `POST` | `/capture/stop` | 🔑 admin | Stop capture pipeline |
 | `GET` | `/capture/status` | ✅ | Capture status, BPF filter, monitored ports, last error |
-| `PUT` | `/capture/ports` | ✅ | Change monitored ports (capture must be stopped) |
+| `PUT` | `/capture/ports` | 🔑 admin | Change monitored ports (capture must be stopped) |
 | `WS` | `/ws/live` | ✅ | Real-time prediction + request-log stream (send `{"type":"auth","token":…}` first) |
 | `GET` | `/health` | ❌ | Server + model health check |
 
