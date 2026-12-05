@@ -37,6 +37,7 @@ class IDSPredictor:
     def __init__(self):
         self.model = None
         self.encoder = None
+        self._warned_classes = set()
         self._load()
 
     def _load(self):
@@ -102,10 +103,28 @@ class IDSPredictor:
         proba = self.model.predict_proba(x)[0]
         confidence = float(proba[pred_class])
 
-        label = self.encoder.inverse_transform([pred_class])[0]
-        is_attack = label.lower() != BENIGN_LABEL.lower()
+        label, is_attack = self._decode(pred_class)
 
         return label, confidence, is_attack
+
+    def _decode(self, pred_class: int) -> Tuple[str, bool]:
+        """Map a model class index to (label, is_attack).
+
+        The bundled model was trained with 15 classes but the bundled
+        LabelEncoder only knows 12, so indices 12-14 have no name. Rather
+        than let inverse_transform raise (which drops the whole batch),
+        report them as an unnamed non-benign verdict."""
+        if 0 <= pred_class < len(self.encoder.classes_):
+            label = self.encoder.inverse_transform([pred_class])[0]
+            return label, label.lower() != BENIGN_LABEL.lower()
+        if pred_class not in self._warned_classes:
+            self._warned_classes.add(pred_class)
+            logger.warning(
+                "Model predicted class %d, which the label encoder (%d classes) "
+                "cannot name — reporting it as 'Unknown (class %d)'.",
+                pred_class, len(self.encoder.classes_), pred_class,
+            )
+        return f"Unknown (class {pred_class})", True
 
     def predict_batch(self, features_list: list) -> list:
         if not features_list:
@@ -129,8 +148,7 @@ class IDSPredictor:
         for i, pred_class in enumerate(pred_classes):
             pred_class = int(pred_class)
             confidence = float(probas[i][pred_class])
-            label = self.encoder.inverse_transform([pred_class])[0]
-            is_attack = label.lower() != BENIGN_LABEL.lower()
+            label, is_attack = self._decode(pred_class)
             results.append({"label": label, "confidence": confidence, "is_attack": is_attack})
             
         return results
