@@ -247,7 +247,13 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
 
 ## Priority 4 — frontend polish
 
-### 4.1 Accessibility pass on the new UI
+### 4.1 Accessibility pass on the new UI — ✅ Code-level pass done
+- **Done:** WCAG AA contrast fixes for `ink-faint`, attack/benign badges
+  (computed from the tokens, both themes); a `--focus` token so focus rings
+  reach 3:1 in light mode; keyboard-operable flow-log rows; a text summary on
+  the traffic chart. Already fine: labels, `scope="col"`, icon-button names,
+  reduced motion (CSS + build intro). Still worth a manual screen-reader and
+  axe run in a browser.
 - **What:** the redesign hasn't had a full a11y check (contrast on glass panels,
   focus order, the canvas logo and 3D cylinder for keyboard/reduced-motion,
   chart/table semantics).

@@ -104,7 +104,15 @@ export default function FlowLogsTable({ logs, selectedLogId, onSelectLog, loadin
                     key={row.id}
                     ref={(el) => (rowRefs.current[row.id] = el)}
                     onClick={() => onSelectLog(selected ? null : row.id)}
-                    aria-selected={selected}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectLog(selected ? null : row.id);
+                      }
+                    }}
+                    tabIndex={0}
+                    aria-current={selected ? "true" : undefined}
+                    aria-label={`Flow ${row.id}: ${displayLabel(row)} from ${row.src_ip || "unknown"}. Press Enter to ${selected ? "deselect" : "show on the map"}.`}
                     className={`cursor-pointer border-b border-line transition-colors ${
                       selected ? "bg-signal-wash" : "hover:bg-surface-2"
                     }`}

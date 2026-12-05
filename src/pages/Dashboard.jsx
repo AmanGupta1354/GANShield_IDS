@@ -87,6 +87,12 @@ export default function Dashboard() {
 
   const { enrichedLogs, geoLoading } = useIpGeolocation(mergedEvents);
   const traffic = useMemo(() => buildTraffic(mergedEvents, range), [mergedEvents, range]);
+  // Screen readers get the chart's totals instead of an unlabelled SVG.
+  const trafficSummary = useMemo(() => {
+    const flows = traffic.reduce((n, r) => n + r.flows, 0);
+    const attacks = traffic.reduce((n, r) => n + r.attacks, 0);
+    return `Traffic chart, ${RANGES[range].label.toLowerCase()}: ${flows} flows, ${attacks} attacks.`;
+  }, [traffic, range]);
   const recent = enrichedLogs.slice(0, 14);
   const topAttacks = stats?.top_attacks ?? [];
   const maxAttack = Math.max(1, ...topAttacks.map((a) => a.count));
@@ -234,13 +240,13 @@ export default function Dashboard() {
                       aria-pressed={range === key}
                       className={`rounded-md px-2.5 py-1 transition-colors ${range === key ? "bg-surface-2 text-ink" : "text-ink-muted hover:text-ink"}`}
                     >
-                      {displayLabel(r)}
+                      {r.label}
                     </button>
                   ))}
                 </div>
               }
             >
-              <div className="h-full px-2 pb-2 pt-3">
+              <div className="h-full px-2 pb-2 pt-3" role="img" aria-label={trafficSummary}>
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={traffic} margin={{ top: 6, right: 12, left: -18, bottom: 0 }}>
                     <defs>
