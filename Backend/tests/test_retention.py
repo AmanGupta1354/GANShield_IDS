@@ -42,28 +42,36 @@ def test_trim_request_logs_noop_under_cap(db_session):
     assert db_session.query(RequestLog).count() == 3
 
 
-def test_trim_flow_logs_drops_benign_first(db_session):
+def test_trim_flow_logs_benign_cap_spares_attacks(db_session):
     db_session.query(FlowLog).delete()
     db_session.commit()
     _add_flows(db_session, ["DoS attacks-Hulk", "Benign", "Benign", "Bot", "Benign"])
 
-    deleted = trim_flow_logs(db_session, 3)
+    deleted = trim_flow_logs(db_session, max_benign_rows=1, max_attack_rows=0)
 
     assert deleted == 2
     remaining = [f.label for f in db_session.query(FlowLog).order_by(FlowLog.id)]
     assert remaining == ["DoS attacks-Hulk", "Bot", "Benign"]
 
 
-def test_trim_flow_logs_never_deletes_attacks(db_session):
+def test_trim_flow_logs_attack_cap_spares_benign(db_session):
     db_session.query(FlowLog).delete()
     db_session.commit()
     _add_flows(db_session, ["Bot", "Benign", "SSH-Bruteforce", "DoS attacks-Hulk"])
 
-    deleted = trim_flow_logs(db_session, 2)
+    deleted = trim_flow_logs(db_session, max_benign_rows=1, max_attack_rows=2)
 
     assert deleted == 1
     remaining = [f.label for f in db_session.query(FlowLog).order_by(FlowLog.id)]
-    assert remaining == ["Bot", "SSH-Bruteforce", "DoS attacks-Hulk"]
+    assert remaining == ["Benign", "SSH-Bruteforce", "DoS attacks-Hulk"]
+
+
+def test_trim_flow_logs_noop_under_caps(db_session):
+    db_session.query(FlowLog).delete()
+    db_session.commit()
+    _add_flows(db_session, ["Bot", "Benign"])
+    assert trim_flow_logs(db_session, 5, 5) == 0
+    assert db_session.query(FlowLog).count() == 2
 
 
 def test_trim_request_logs_keeps_errors_longest(db_session):

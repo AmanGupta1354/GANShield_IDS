@@ -81,8 +81,22 @@ def test_requests_log_records_http_traffic(client, auth_headers):
     assert "/health" not in paths
 
 
-def test_predict_live_batch_rejects_oversized_batch(client, auth_headers, zero_features):
-    from main import MAX_LIVE_BATCH
-    body = [{"features": zero_features}] * (MAX_LIVE_BATCH + 1)
-    resp = client.post("/predict/live/batch", json=body, headers=auth_headers)
-    assert resp.status_code == 413
+def test_batch_routes_reject_oversized_batches(client, auth_headers, zero_features):
+    from models import MAX_BATCH_FLOWS
+    too_many = MAX_BATCH_FLOWS + 1
+    resp = client.post(
+        "/predict/live/batch", json=[{"features": zero_features}] * too_many, headers=auth_headers
+    )
+    assert resp.status_code == 422
+    resp = client.post(
+        "/predict/batch", json={"flows": [zero_features] * too_many}, headers=auth_headers
+    )
+    assert resp.status_code == 422
+
+
+def test_live_batch_ingests_with_auth(client, auth_headers, zero_features):
+    resp = client.post(
+        "/predict/live/batch", json=[{"features": zero_features}] * 3, headers=auth_headers
+    )
+    assert resp.status_code == 200
+    assert resp.json()["processed"] == 3

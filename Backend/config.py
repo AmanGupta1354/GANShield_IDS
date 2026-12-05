@@ -45,9 +45,10 @@ class Settings(BaseSettings):
     # from the ML flow classifier — see RequestLog / middleware in main.py)
     REQUEST_LOG_MAX_ROWS: int = 5000
 
-    # Retention cap for classified flows. When exceeded, the oldest benign
-    # rows are dropped; attack rows are never auto-deleted. 0 disables.
-    FLOW_LOG_MAX_ROWS: int = 100000
+    # Retention caps for classified flows, one per verdict so a flood of
+    # one kind can't evict the other. Oldest rows go first; 0 disables.
+    FLOW_LOG_MAX_BENIGN_ROWS: int = 100000
+    FLOW_LOG_MAX_ATTACK_ROWS: int = 100000
 
     # Database
     DATABASE_URL: str = f"sqlite:///{BASE_DIR}/ganshield.db"

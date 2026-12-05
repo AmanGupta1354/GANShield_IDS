@@ -182,7 +182,9 @@ class FlowIngestPipeline:
                 }
                 for log in logs
             ]
-            trimmed = trim_flow_logs(db, settings.FLOW_LOG_MAX_ROWS)
+            trimmed = trim_flow_logs(
+                db, settings.FLOW_LOG_MAX_BENIGN_ROWS, settings.FLOW_LOG_MAX_ATTACK_ROWS
+            )
             if trimmed:
                 logger.info("[pipeline] retention: trimmed %d old flow rows", trimmed)
         finally:

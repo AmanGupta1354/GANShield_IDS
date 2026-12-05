@@ -70,18 +70,19 @@ def trim_request_logs(db, max_rows: int) -> int:
     return deleted
 
 
-def trim_flow_logs(db, max_rows: int) -> int:
-    """Keep benign flow_logs rows within max_rows, oldest first. Attack rows
-    are never trimmed here, so a flood of (possibly fake) flows cannot evict
-    real attack history; clear them deliberately if needed. Returns rows
-    deleted."""
-    if max_rows <= 0:
-        return 0
-    excess = db.query(FlowLog.id).count() - max_rows
-    if excess <= 0:
-        return 0
-    deleted = _delete_oldest(db, FlowLog, excess, FlowLog.is_attack == False)  # noqa: E712
-    db.commit()
+def trim_flow_logs(db, max_benign_rows: int, max_attack_rows: int) -> int:
+    """Bound flow_logs with independent caps per verdict, oldest rows first,
+    so a flood of one kind can never evict the other's history. A cap of 0
+    disables that pass. Returns rows deleted."""
+    deleted = 0
+    for is_attack, cap in ((False, max_benign_rows), (True, max_attack_rows)):
+        if cap <= 0:
+            continue
+        excess = db.query(FlowLog.id).filter(FlowLog.is_attack == is_attack).count() - cap
+        if excess > 0:
+            deleted += _delete_oldest(db, FlowLog, excess, FlowLog.is_attack == is_attack)
+    if deleted:
+        db.commit()
     return deleted
 
 

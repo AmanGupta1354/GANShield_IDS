@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional, List
 from datetime import datetime
 
@@ -123,8 +123,12 @@ class LivePredictionPayload(BaseModel):
     dst_port_info: Optional[int] = None
     protocol: Optional[str] = None
 
+# Upper bound on flows per batch request, shared by every batch route.
+MAX_BATCH_FLOWS = 1000
+
+
 class BatchPredictionRequest(BaseModel):
-    flows: List[FlowFeatures]
+    flows: List[FlowFeatures] = Field(max_length=MAX_BATCH_FLOWS)
 
 # Dashboard stats
 class DashboardStats(BaseModel):
