@@ -1,7 +1,7 @@
 # GANShield IDS: what's left
 
 Everything from the original handoff list is done except the items below.
-For how the system fits together, see [README.md](README.md); for the
+For how the system fits together, see [CLAUDE.md](CLAUDE.md) (full guide) and [README.md](README.md); for the
 attack-demo lab, see [DEMO_ATTACK.md](DEMO_ATTACK.md).
 
 ---
@@ -93,24 +93,18 @@ CI builds both images, but they haven't been run end to end:
 `SECRET_KEY=... docker compose up --build`, then sign up at
 http://localhost:8080 and confirm the dashboard loads.
 
-### 2.4 Update or remove `CLAUDE.md` (local only)
-The untracked `CLAUDE.md` (the old `FULL_DETAIL.md`) is out of date: it still
-says 77 features, 12 classes, open sign-up and unauthenticated ingest. Either
-refresh it from the README or delete it, and decide whether the
-`FULL_DETAIL.md` deletion should be committed.
-
-### 2.5 GT Super font (only if licensed)
+### 2.4 GT Super font (only if licensed)
 Fraunces is the free fallback and looks fine. If you buy the GT Super web
 licence, put the `.woff2` files in `public/fonts/` and add a `url(...)` src
 to the `@font-face` rule at the top of `src/index.css`.
 
-### 2.6 Keep dependencies current
+### 2.5 Keep dependencies current
 `.github/workflows/audit.yml` runs `pip-audit` and `npm audit` every Monday
 and on dependency changes. When it fails, bump the flagged package, run the
 checks above and push. (Last cleared: Dec 2026, which moved FastAPI to
 0.165 / Starlette 1.10, pydantic to 2.14, and python-jose to PyJWT.)
 
-### 2.7 Known limits (no action planned)
+### 2.6 Known limits (no action planned)
 - Accounts: the first sign-up is the admin; later sign-ups need
   `INVITE_CODE` and are view-only. There's no UI to promote users; do it in
   SQLite (`UPDATE users SET is_admin = 1 WHERE email = '...'`).
