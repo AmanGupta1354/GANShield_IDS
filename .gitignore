@@ -33,3 +33,6 @@ Backend/pcap_output/
 Backend/flow_output/
 Backend/attack_log/
 .claude/
+
+# Trained model output from ml/train.py (install with --install, or commit deliberately)
+ml/artifacts/

@@ -125,8 +125,12 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
 - **Where:** `ml/`. The model contract is fixed by `FEATURE_COLUMNS` in
   `Backend/predictor.py` (78 features, exact order) and the class
   `LabelEncoder` (see the mismatch note at the top).
-- **Progress:** `check_model.py` and `ml/requirements.txt` are ✅ done.
-  `train.py` and `test.py` remain.
+- **Progress:** ✅ scripts done. `ml/train.py` (chunked CSV loading,
+  per-class downsampling, stratified split, early stopping) and `ml/test.py`
+  (per-class metrics, detection/false-positive rate, confusion matrix ->
+  `ml/REPORT.md`) are implemented and tested end to end on synthetic CSVs
+  (`ml/tests/`). **Remaining:** download CSE-CIC-IDS2018 and actually run
+  `python ml/train.py --data-dir <csvs>` then `python ml/test.py` (see 1.2).
 - **How to start:** `check_model.py` is the easy win — load
   `Backend/model/xgb_IDS_model.json` + `label_encoder.pkl` and print the
   classes, feature count, and basic tree stats. Then `train.py`: document where
@@ -137,6 +141,11 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
   — give `ml/` its own `requirements.txt`.
 
 ### 1.2 Report real model metrics
+- **Ready to run:** once the dataset is downloaded:
+  `python ml/train.py --data-dir <csvs>` -> `python ml/test.py` writes
+  `ml/REPORT.md`. To score the *bundled* model instead:
+  `python ml/test.py --model Backend/model/xgb_IDS_model.json --encoder Backend/model/label_encoder.pkl --data-dir <csvs>`
+  (that also reveals whether the bundled encoder's labels are right).
 - **What:** there are no published accuracy/precision/recall/F1 numbers per
   class.
 - **Why:** "it detects attacks" means nothing without a confusion matrix.
