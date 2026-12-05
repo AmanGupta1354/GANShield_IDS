@@ -54,6 +54,48 @@ class RequestLog(Base):
     content_length = Column(Integer, nullable=True)
 
 
+def trim_request_logs(db, max_rows: int) -> int:
+    """Delete the oldest request_logs rows beyond max_rows. Returns rows deleted."""
+    if max_rows <= 0:
+        return 0
+    cutoff = (
+        db.query(RequestLog.id)
+        .order_by(RequestLog.id.desc())
+        .offset(max_rows)
+        .limit(1)
+        .scalar()
+    )
+    if cutoff is None:
+        return 0
+    deleted = db.query(RequestLog).filter(RequestLog.id <= cutoff).delete(synchronize_session=False)
+    db.commit()
+    return deleted
+
+
+def trim_flow_logs(db, max_rows: int) -> int:
+    """Keep flow_logs at or below max_rows: drop the oldest benign rows
+    first, then the oldest rows of any kind. Returns rows deleted."""
+    if max_rows <= 0:
+        return 0
+    excess = (db.query(FlowLog.id).count()) - max_rows
+    if excess <= 0:
+        return 0
+    deleted = 0
+    benign_ids = (
+        db.query(FlowLog.id)
+        .filter(FlowLog.is_attack == False)  # noqa: E712
+        .order_by(FlowLog.id)
+        .limit(excess)
+        .subquery()
+    )
+    deleted += db.query(FlowLog).filter(FlowLog.id.in_(benign_ids.select())).delete(synchronize_session=False)
+    if deleted < excess:
+        oldest_ids = db.query(FlowLog.id).order_by(FlowLog.id).limit(excess - deleted).subquery()
+        deleted += db.query(FlowLog).filter(FlowLog.id.in_(oldest_ids.select())).delete(synchronize_session=False)
+    db.commit()
+    return deleted
+
+
 def init_db():
     Base.metadata.create_all(bind=engine)
 

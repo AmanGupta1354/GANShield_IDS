@@ -14,7 +14,9 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from config import settings, DEFAULT_SECRET_KEY
-from database import init_db, get_db, SessionLocal, FlowLog, RequestLog, User
+from database import (
+    init_db, get_db, SessionLocal, FlowLog, RequestLog, User, trim_request_logs,
+)
 from models import (
     UserCreate, Token, PredictionResult, LivePredictionPayload,
     BatchPredictionRequest, DashboardStats, FlowFeatures, GeoBatchRequest,
@@ -143,16 +145,26 @@ async def request_logging_middleware(request: Request, call_next):
     return response
 
 
+# Trimming runs every N inserts rather than on each request, so the cap is
+# soft by at most N rows but the hot path stays a single INSERT.
+_REQUEST_LOG_TRIM_EVERY = 100
+_request_log_inserts = 0
+
+
 async def _persist_request_log(record: dict):
     """A single SQLite insert + WS broadcast — cheap enough to await inline.
     Deliberately not fire-and-forget: an unawaited task queue would grow
     unbounded under sustained load, trading a latency micro-optimization
     for a memory-growth bug."""
+    global _request_log_inserts
     try:
         db = SessionLocal()
         try:
             db.add(RequestLog(**record))
             db.commit()
+            _request_log_inserts += 1
+            if _request_log_inserts % _REQUEST_LOG_TRIM_EVERY == 0:
+                trim_request_logs(db, settings.REQUEST_LOG_MAX_ROWS)
         finally:
             db.close()
         await manager.broadcast({"type": "request", "data": {
