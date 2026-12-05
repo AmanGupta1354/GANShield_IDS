@@ -88,3 +88,16 @@ def test_benchmark_and_final_model(tmp_path):
         assert list(pickle.load(f).classes_) == meta["classes"]
     # The saved artefacts satisfy the serving contract.
     assert check_model.inspect(final / "xgb_IDS_model.json", final / "label_encoder.pkl") == []
+
+
+def test_drop_labels_removes_a_class_everywhere(tmp_path):
+    gan_dir = tmp_path / "ganshield_gan_wip"
+    _make_gan_dir(gan_dir)
+    out = tmp_path / "out"
+    ab.main(["--gan-dir", str(gan_dir), "--out", str(out), "--device", "cpu",
+             "--benign-train", "300", "--benign-test", "300",
+             "--final", "ctgan_e300", "--drop-labels", "Bot", "SQL Injection"])
+    meta = json.loads((out / "final" / "metadata.json").read_text())
+    assert meta["dropped_labels"] == ["Bot", "SQL Injection"]
+    assert "Bot" not in meta["classes"] and "SQL Injection" not in meta["classes"]
+    assert "SQL Injection" not in meta["train_rows_per_class"]  # synthetic rows dropped too

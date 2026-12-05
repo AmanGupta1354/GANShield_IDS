@@ -66,13 +66,16 @@ def log(msg):
 class Data:
     """Real and synthetic flows as float32 matrices in serving column order."""
 
-    def __init__(self, gan_dir: Path, benign_train: int, benign_test: int, seed: int = 42):
+    def __init__(self, gan_dir: Path, benign_train: int, benign_test: int, seed: int = 42,
+                 drop_labels=()):
         self.headers = load_csv_headers()
+        self.drop_labels = tuple(drop_labels)
         self.port_col = self.headers.index("Dst Port")
         processed, raw = gan_dir / "data" / "processed", gan_dir / "data" / "raw"
         rng = np.random.default_rng(seed)
 
         sub = pd.read_csv(processed / "streaming_training_subset.csv")
+        sub = sub[~sub["Label"].isin(drop_labels)]
         self.X_sub, self.y_sub = self._prep(sub), sub["Label"].astype(str).to_numpy()
         # The subset was winsorised by the GAN project's preprocessing. Clip
         # every other real row to its per-column range so processing
@@ -87,6 +90,7 @@ class Data:
         self.X_ben_fri = self._prep(pick(fri_b, benign_train), clip=True)
         self.X_ben_thu = self._prep(pick(thu_b, benign_test), clip=True)
         thu_web = thu[thu.Label != BENIGN]
+        thu_web = thu_web[~thu_web["Label"].map(RAW_TO_CANONICAL).isin(drop_labels)]
         self.X_thu_web = self._prep(thu_web, clip=True)
         self.y_thu_web = thu_web["Label"].map(RAW_TO_CANONICAL).to_numpy()
 
@@ -96,7 +100,7 @@ class Data:
             if not path.exists():
                 continue
             df = pd.read_csv(path)
-            df = df[df["is_synthetic"].astype(bool)]
+            df = df[df["is_synthetic"].astype(bool) & ~df["Label"].isin(drop_labels)]
             self.synth[name] = (self._prep(df), df["Label"].astype(str).to_numpy())
 
         first = next(iter(self.synth.values()), None)
@@ -296,6 +300,7 @@ def train_final(data, arm, out: Path, device, encoder, seed=0):
     meta = {
         "trained_at": datetime.now(timezone.utc).isoformat(),
         "augmentation": arm,
+        "dropped_labels": list(data.drop_labels),
         "classes": [str(c) for c in encoder.classes_],
         "train_rows_per_class": {str(k): int(v) for k, v in zip(labels, counts)},
         "feature_headers": data.headers,
@@ -319,9 +324,11 @@ def main(argv=None):
     p.add_argument("--benign-test", type=int, default=100_000)
     p.add_argument("--device", default="cuda", help="cuda or cpu")
     p.add_argument("--final", help="train the final model with this arm instead of benchmarking")
+    p.add_argument("--drop-labels", nargs="*", default=[],
+                   help="leave these classes out entirely (e.g. Infiltration)")
     args = p.parse_args(argv)
 
-    data = Data(args.gan_dir, args.benign_train, args.benign_test)
+    data = Data(args.gan_dir, args.benign_train, args.benign_test, drop_labels=args.drop_labels)
     encoder = LabelEncoder().fit(data.classes)
     args.out.mkdir(parents=True, exist_ok=True)
 
