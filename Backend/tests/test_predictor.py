@@ -34,7 +34,8 @@ def test_predict_batch_survives_out_of_range_class(monkeypatch):
 
     results = predictor.predict_batch([{}, {}])
 
-    assert results[0] == {"label": "Benign", "confidence": 1.0, "is_attack": False}
+    assert results[0] == {"label": "Benign", "confidence": 1.0, "is_attack": False,
+                          "suspicious": False}
     assert results[1]["label"] == f"Unknown (class {n})"
     assert results[1]["is_attack"] is True
 
@@ -45,7 +46,7 @@ def _fake_model(monkeypatch, classes, probas):
     monkeypatch.setattr(predictor.model, "predict_proba", lambda x: proba)
 
 
-def test_low_confidence_attack_is_marked_suspicious(monkeypatch):
+def test_low_confidence_attack_is_flagged_suspicious_with_canonical_label(monkeypatch):
     monkeypatch.setattr(settings, "SUSPICIOUS_CONFIDENCE", 0.6)
     bot = predictor.encoder.classes_[1]
     row_sure, row_unsure, row_benign = np.zeros(15), np.zeros(15), np.zeros(15)
@@ -54,19 +55,16 @@ def test_low_confidence_attack_is_marked_suspicious(monkeypatch):
 
     sure, unsure, benign = predictor.predict_batch([{}, {}, {}])
 
-    assert sure == {"label": bot, "confidence": 0.9, "is_attack": True}
-    assert unsure == {"label": f"Suspicious ({bot})", "confidence": 0.4, "is_attack": True}
-    # Low-confidence benign stays plain Benign.
-    assert benign == {"label": "Benign", "confidence": 0.3, "is_attack": False}
+    assert sure == {"label": bot, "confidence": 0.9, "is_attack": True, "suspicious": False}
+    assert unsure == {"label": bot, "confidence": 0.4, "is_attack": True, "suspicious": True}
+    # Low-confidence benign is never suspicious.
+    assert benign == {"label": "Benign", "confidence": 0.3, "is_attack": False,
+                      "suspicious": False}
 
 
-def test_single_predict_applies_threshold_and_can_be_disabled(monkeypatch):
-    bot = predictor.encoder.classes_[1]
-    row = np.zeros(15)
-    row[1] = 0.4
-    _fake_model(monkeypatch, [1], [row])
-
+def test_is_suspicious_threshold_can_be_disabled(monkeypatch):
     monkeypatch.setattr(settings, "SUSPICIOUS_CONFIDENCE", 0.6)
-    assert predictor.predict({}) == (f"Suspicious ({bot})", 0.4, True)
+    assert predictor.is_suspicious(0.4, True)
+    assert not predictor.is_suspicious(0.4, False)
     monkeypatch.setattr(settings, "SUSPICIOUS_CONFIDENCE", 0.0)
-    assert predictor.predict({}) == (bot, 0.4, True)
+    assert not predictor.is_suspicious(0.4, True)

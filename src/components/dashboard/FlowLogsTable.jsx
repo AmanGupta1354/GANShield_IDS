@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
-import { fmtPct, fmtTime, na } from "@/lib/format";
+import { displayLabel, fmtPct, fmtTime, na } from "@/lib/format";
 
 const COLUMNS = ["ID", "Time", "Verdict", "Source", "Location", "Destination", "Confidence"];
 
@@ -15,7 +15,7 @@ export default function FlowLogsTable({ logs, selectedLogId, onSelectLog, loadin
     return logs.filter((row) => {
       if (attacksOnly && !row.is_attack) return false;
       if (!q) return true;
-      return [row.id, row.label, row.src_ip, row.dst_ip, row.srcGeo?.label, row.dst_port]
+      return [row.id, displayLabel(row), row.src_ip, row.dst_ip, row.srcGeo?.label, row.dst_port]
         .filter((v) => v != null)
         .join(" ")
         .toLowerCase()
@@ -116,9 +116,9 @@ export default function FlowLogsTable({ logs, selectedLogId, onSelectLog, loadin
                         className={`inline-flex max-w-full items-center gap-2 rounded-md px-2 py-0.5 font-semibold ${
                           row.is_attack ? "bg-danger-wash text-danger" : "bg-safe-wash text-safe"
                         }`}
-                        title={row.label}
+                        title={displayLabel(row)}
                       >
-                        <span className="truncate">{na(row.label)}</span>
+                        <span className="truncate">{displayLabel(row)}</span>
                       </span>
                     </td>
                     <td className="num whitespace-nowrap px-4 py-2">

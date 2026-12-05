@@ -25,6 +25,12 @@ export function fmtNum(value) {
   return Number(value).toLocaleString();
 }
 
+/** A verdict's label, shown as "Suspicious (<class>)" when the model was unsure. */
+export function displayLabel(row) {
+  if (!row?.label) return "N/A";
+  return row.suspicious ? `Suspicious (${row.label})` : row.label;
+}
+
 export function na(value, formatter) {
   if (value == null || value === "") return "N/A";
   return formatter ? formatter(value) : value;

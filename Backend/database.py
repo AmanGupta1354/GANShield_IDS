@@ -33,6 +33,8 @@ class FlowLog(Base):
     label = Column(String, nullable=False, index=True)
     confidence = Column(Float, nullable=False)
     is_attack = Column(Boolean, nullable=False, index=True)
+    # Low-confidence attack verdict (see predictor.is_suspicious).
+    is_suspicious = Column(Boolean, nullable=False, default=False, server_default="0")
     src_ip = Column(String, nullable=True)
     dst_ip = Column(String, nullable=True)
     src_port = Column(Integer, nullable=True)
@@ -100,6 +102,19 @@ def _delete_oldest(db, model, n: int, *criteria) -> int:
 
 def init_db():
     Base.metadata.create_all(bind=engine)
+    _add_missing_columns()
+
+
+def _add_missing_columns():
+    """create_all() never alters existing tables, so add columns introduced
+    after a database was first created (SQLite ADD COLUMN is cheap)."""
+    added = {"flow_logs": {"is_suspicious": "BOOLEAN NOT NULL DEFAULT 0"}}
+    with engine.begin() as conn:
+        for table, columns in added.items():
+            existing = {row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")}
+            for name, ddl in columns.items():
+                if name not in existing:
+                    conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
 
 
 def get_db():

@@ -153,8 +153,11 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
   and the confusion matrix, and link it from the README / About page.
 
 ### 1.3 Handle the train/live domain gap — option (b) ✅ done
-- **Done:** attack verdicts below `SUSPICIOUS_CONFIDENCE` (default 0.6) are
-  labelled `Suspicious (<class>)`; they still count as attacks. Tune the
+- **Done:** attack verdicts below `SUSPICIOUS_CONFIDENCE` (default 0.6) get
+  `is_suspicious=true` (new `flow_logs` column, added automatically to old
+  databases) and are shown as `Suspicious (<class>)`. The stored label stays
+  the plain class, so stats group them with confident hits; they still count
+  as attacks. Tune the
   threshold once you see real confidence values. Option (a), fine-tuning on
   your own labelled lab captures, is the real fix: `ml/train.py` accepts any
   labelled CICFlowMeter CSVs, including `Backend/flow_output/` files you label.
