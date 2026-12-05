@@ -6,7 +6,7 @@ const FACTS = [
   ["Model", "XGBoost gradient-boosted trees"],
   ["Training data", "CSE-CIC-IDS2018"],
   ["Input", "77 flow statistics per connection"],
-  ["Output", "15 labels: benign and 14 attacks"],
+  ["Output", "13 labels: benign and 12 attacks"],
   ["Backend", "FastAPI, Scapy, SQLite"],
   ["Frontend", "React, Vite, Recharts, Leaflet"],
 ];

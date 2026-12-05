@@ -133,8 +133,10 @@ GANShield-IDS/
 │   ├── tests/                       # pytest suite (pipeline, config, capture, API)
 │   ├── requirements.txt
 │   └── model/
-│       ├── xgb_IDS_model.json       # Trained XGBoost model
-│       └── label_encoder.pkl        # LabelEncoder (15 classes, see ml/rebuild_encoder.py)
+│       ├── xgb_IDS_model.json       # Primary XGBoost model (11 classes, TableGAN-augmented)
+│       ├── label_encoder.pkl        # Its LabelEncoder
+│       ├── metadata.json            # Training rows per class, parameters, feature order
+│       └── specialist/              # Original 15-class model, used for FTP/SSH only
 ├── ml/
 │   ├── train.py                     # Model training script
 │   ├── test.py                      # Model evaluation script
@@ -200,23 +202,26 @@ it is not required for the live pipeline.
 
 ## 🎯 Attack Classes Detected
 
-| Class | Description |
-|---|---|
-| Benign | Normal traffic |
-| Bot | Botnet activity |
-| Brute Force -Web | Web login brute force |
-| Brute Force -XSS | Cross-site scripting attempts |
-| DDOS attack-HOIC | HOIC HTTP flood |
-| DDOS attack-LOIC-UDP | LOIC UDP flood |
-| DDoS attacks-LOIC-HTTP | HTTP flood attack |
-| DoS attacks-GoldenEye | GoldenEye DoS |
-| DoS attacks-Hulk | Hulk DoS |
-| DoS attacks-SlowHTTPTest | Slow HTTP Test |
-| DoS attacks-Slowloris | Slowloris DoS |
-| FTP-BruteForce | FTP brute force |
-| Infilteration | Network infiltration |
-| SQL Injection | SQLi attacks |
-| SSH-Bruteforce | SSH brute force |
+Two XGBoost models: the **primary** (trained on the GANShield GAN project's
+CSE-CIC-IDS2018 data with TableGAN augmentation) decides every verdict; the
+**specialist** (the original model) only adds FTP/SSH brute force. Metrics and
+how the model was chosen: [ml/REPORT.md](ml/REPORT.md).
+
+| Class | Detected by | Description |
+|---|---|---|
+| Benign | primary | Normal traffic |
+| Bot | primary | Botnet command-and-control traffic |
+| Brute Force Web | primary | Repeated logins against a web application |
+| Brute Force XSS | primary | Automated cross-site scripting payloads |
+| DDoS | primary | Floods from many sources (LOIC-HTTP, LOIC-UDP, HOIC) |
+| DoS GoldenEye | primary | GoldenEye HTTP DoS |
+| DoS Hulk | primary | Hulk HTTP DoS |
+| DoS SlowHTTPTest | primary | Slow-body / slow-read HTTP DoS |
+| DoS Slowloris | primary | Slow-header HTTP DoS |
+| FTP-BruteForce | specialist | Password guessing on FTP |
+| Infiltration | primary | Activity from inside the network after a breach |
+| SQL Injection | primary | SQLi attack traffic |
+| SSH-Bruteforce | specialist | Password guessing on SSH |
 
 ---
 

@@ -42,36 +42,41 @@ Work on a branch, not `main`.
 
 ---
 
-## 1. Model work (paused on purpose)
+## 1. Model work
 
-The tooling is ready; what's missing is running it on real data.
+Done: the primary model is now trained on the GANShield GAN project's data
+with TableGAN augmentation, chosen by a leak-free benchmark, and the original
+model is kept as an FTP/SSH specialist. Results: [ml/REPORT.md](ml/REPORT.md).
+Re-run with `python ml/augment_benchmark.py --gan-dir <ganshield_gan_wip>`
+(the GAN project folder is not in this repo).
 
-### 1.1 Measure the bundled model
-- **What:** there are no real per-class accuracy numbers yet.
-- **How:** download CSE-CIC-IDS2018 ("Processed Traffic Data for ML
-  Algorithms" CSVs, from https://www.unb.ca/cic/datasets/ids-2018.html), then:
-  `python ml/test.py --model Backend/model/xgb_IDS_model.json --encoder Backend/model/label_encoder.pkl --data-dir <csvs>`
-  That writes `ml/REPORT.md` (per-class precision/recall/F1, attack detection
-  and false-positive rates, confusion matrix). Link it from the README and
-  About page.
-- **Why it also matters:** it confirms the rebuilt 15-class label encoder.
-  The original encoder named only 12 classes and was wrong. The new mapping
-  was inferred from the model's own behaviour (`ml/rebuild_encoder.py`
-  re-checks it in CI), which is strong evidence but not proof.
+### 1.1 Get FTP/SSH data into the primary model
+- **Why:** FTP-BruteForce and SSH-Bruteforce still come from the original
+  model, whose training code isn't available and which can't be measured
+  here. It also renames ~2% of SlowHTTPTest flows FTP-BruteForce.
+- **How:** add the CSE-CIC-IDS2018 day with those attacks
+  (Wednesday-14-02-2018) to the GAN project's streaming subset, retrain with
+  `ml/augment_benchmark.py --final tablegan_e300`, then set
+  `SPECIALIST_CLASSES=[]` and drop `Backend/model/specialist/`.
 
-### 1.2 Retrain reproducibly (optional)
-- `python ml/train.py --data-dir <csvs>` trains with the server's exact
-  feature order and cleaning, writes `ml/artifacts/`, and `--install` copies
-  the model and encoder into `Backend/model/`. Then run `ml/test.py`.
+### 1.2 Split DDoS back into its tools (optional)
+- The GAN project's data merges LOIC-HTTP, LOIC-UDP and HOIC into "DDoS".
+  Keeping the raw labels in the streaming subset would restore them.
 
-### 1.3 Close the train/live domain gap
+### 1.3 Stronger GAN evidence (optional)
+- Only three classes have an unseen test day. A per-fold GAN refit
+  (the GAN project's `compare_ids.py --protocols split`) would measure the
+  other augmented classes leak-free; the GAN project's own run found
+  +0.023 macro-F1 for XGBoost.
+
+### 1.4 Close the train/live domain gap
 - The model learned CSE-CIC-IDS2018's network, not yours, so live traffic can
-  be mislabelled. Low-confidence attack calls are already flagged as
-  "Suspicious" (`SUSPICIOUS_CONFIDENCE`, default 0.6).
-- The real fix: capture labelled benign and attack flows in the DEMO_ATTACK
-  lab (`Backend/flow_output/*.csv` have the right columns; add a `Label`
-  column), add them to the training CSVs, retrain, and tune the threshold
-  from real confidence values.
+  be mislabelled. Low-confidence attack calls are flagged as "Suspicious"
+  (`SUSPICIOUS_CONFIDENCE`, default 0.6).
+- The real fix: capture labelled benign and attack flows on your own network
+  (`Backend/flow_output/*.csv` have the right columns; add a `Label` column),
+  add them to the training CSVs, retrain, and tune the threshold from real
+  confidence values.
 
 ---
 
@@ -133,8 +138,8 @@ checks above and push. (Last cleared: Dec 2026, which moved FastAPI to
   `ml/artifacts/` are recreated as needed; don't commit them.
 - **Old databases** gain new columns (`is_suspicious`, `is_admin`)
   automatically at startup, and the oldest account becomes the admin. Rows
-  stored before the encoder fix keep their old (wrong) labels; clear them for a
-  clean start.
+  stored by older models keep their old label names (e.g. `DoS attacks-Hulk`
+  instead of `DoS Hulk`); clear them for a clean start.
 - **Slow attacks lag.** Flows only count once they complete, so Slowloris
   looks quiet until connections close (lower `PCAP_FLUSH_INTERVAL_S` to help).
 - **Vite "Outdated Optimize Dep":** delete `node_modules\.vite` and restart

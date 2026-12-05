@@ -8,7 +8,7 @@ GANShield-IDS is a full-stack, AI-powered Intrusion Detection System (IDS) that 
 ## 2. Machine Learning Algorithm & Model (UNCHANGED)
 - **Algorithm:** XGBoost Classifier.
 - **Dataset:** Trained on the CICIDS2018 dataset.
-- **Classes:** 15 CSE-CIC-IDS2018 labels, in model index order: Benign, Bot, Brute Force -Web, Brute Force -XSS, DDOS attack-HOIC, DDOS attack-LOIC-UDP, DDoS attacks-LOIC-HTTP, DoS attacks-GoldenEye, DoS attacks-Hulk, DoS attacks-SlowHTTPTest, DoS attacks-Slowloris, FTP-BruteForce, Infilteration, SQL Injection, SSH-Bruteforce. (The originally bundled encoder named only 12 and was wrong; see ml/rebuild_encoder.py.)
+- **Classes:** 13 served labels. Primary model (11, trained by ml/augment_benchmark.py on the GANShield GAN project's data with TableGAN augmentation): Benign, Bot, Brute Force Web, Brute Force XSS, DDoS, DoS GoldenEye, DoS Hulk, DoS SlowHTTPTest, DoS Slowloris, Infiltration, SQL Injection. Specialist (the original 15-class model in Backend/model/specialist/) overrides only with FTP-BruteForce / SSH-Bruteforce at confidence >= 0.9. See ml/REPORT.md.
 - **Preprocessing:** `LabelEncoder` decodes numerical predictions back into human-readable attack labels.
 - **Inference Engine:** `Backend/predictor.py` loads the `.json` XGBoost model and `.pkl` label encoder, and exposes `predict()` / `predict_batch()` over a fixed 78-column feature vector (`FEATURE_COLUMNS`). This module was NOT changed when the traffic source changed — only what feeds it changed.
 
@@ -59,7 +59,7 @@ This stays at the network-flow level deliberately: flow statistics (packet sizes
 - **State & Connection:** `useWebSocket.js` manages the auto-reconnecting WebSocket stream; the dashboard now also receives `{"type": "request", ...}` messages, not just `{"type": "prediction", ...}`.
 
 ## 8. Directory Structure Context
-- `Backend/model/`: `xgb_IDS_model.json`, `label_encoder.pkl` — unchanged by the traffic-source migration.
+- `Backend/model/`: primary `xgb_IDS_model.json` + `label_encoder.pkl` + `metadata.json`; `specialist/` holds the original model.
 - `Backend/pcap_output/`: rolling PCAPs, scoped to `MONITORED_PORTS` traffic only.
 - `Backend/flow_output/`: CSV audit trail of extracted flows (last 5 kept).
 - `Backend/attack_log/`: permanent archive for pcap+csv pairs that contained an attack.

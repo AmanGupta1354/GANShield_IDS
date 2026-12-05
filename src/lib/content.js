@@ -23,7 +23,7 @@ export const FEATURES = [
     icon: Cpu,
     title: "XGBoost classifier",
     body: "A gradient-boosted model trained on CSE-CIC-IDS2018 labels every flow and reports how sure it is.",
-    spec: "15 classes, 1 benign",
+    spec: "13 classes, 1 benign",
   },
   {
     icon: Radio,
@@ -54,25 +54,23 @@ export const FEATURES = [
 export const PIPELINE = [
   { title: "Capture", body: "Scapy reads packets on the monitored port through Npcap and writes a capture file every 10 seconds." },
   { title: "Rebuild flows", body: "Packets are grouped into client-to-server conversations and 78 statistics are computed for each." },
-  { title: "Classify", body: "The XGBoost model labels each flow as benign or as one of 14 attack types, with a confidence score." },
+  { title: "Classify", body: "XGBoost models label each flow as benign or as one of 12 attack types, with a confidence score." },
   { title: "Store", body: "Every verdict is saved to SQLite. Captures that contained an attack are archived for evidence." },
   { title: "Stream", body: "Verdicts are pushed to every open dashboard over a WebSocket and appear in charts, map and log." },
 ];
 
 export const ATTACK_CLASSES = [
   { label: "Benign", group: "Normal", body: "Ordinary traffic." },
-  { label: "DDoS attacks-LOIC-HTTP", group: "Flood", body: "HTTP flood from many sources using LOIC." },
-  { label: "DDOS attack-HOIC", group: "Flood", body: "High-rate HTTP flood from many sources using HOIC." },
-  { label: "DDOS attack-LOIC-UDP", group: "Flood", body: "UDP packet flood from many sources using LOIC." },
-  { label: "DoS attacks-Hulk", group: "Flood", body: "Floods the server with unique, uncached HTTP requests." },
-  { label: "DoS attacks-GoldenEye", group: "Flood", body: "Keeps many HTTP connections busy with keep-alive abuse." },
-  { label: "DoS attacks-Slowloris", group: "Slow", body: "Holds connections open by sending headers very slowly." },
-  { label: "DoS attacks-SlowHTTPTest", group: "Slow", body: "Slow request bodies or slow reads that tie up workers." },
+  { label: "DDoS", group: "Flood", body: "Floods from many sources at once (LOIC HTTP or UDP, HOIC)." },
+  { label: "DoS Hulk", group: "Flood", body: "Floods the server with unique, uncached HTTP requests." },
+  { label: "DoS GoldenEye", group: "Flood", body: "Keeps many HTTP connections busy with keep-alive abuse." },
+  { label: "DoS Slowloris", group: "Slow", body: "Holds connections open by sending headers very slowly." },
+  { label: "DoS SlowHTTPTest", group: "Slow", body: "Slow request bodies or slow reads that tie up workers." },
   { label: "SSH-Bruteforce", group: "Login", body: "Repeated password guesses against SSH." },
   { label: "FTP-BruteForce", group: "Login", body: "Repeated password guesses against FTP." },
   { label: "SQL Injection", group: "Web", body: "Malicious SQL sent in web requests." },
-  { label: "Brute Force -Web", group: "Web", body: "Repeated login attempts against a web application." },
-  { label: "Brute Force -XSS", group: "Web", body: "Automated cross-site scripting payloads sent to a web app." },
+  { label: "Brute Force Web", group: "Web", body: "Repeated login attempts against a web application." },
+  { label: "Brute Force XSS", group: "Web", body: "Automated cross-site scripting payloads sent to a web app." },
   { label: "Bot", group: "Intrusion", body: "Infected machine talking to its controller." },
-  { label: "Infilteration", group: "Intrusion", body: "Activity from inside the network after a breach." },
+  { label: "Infiltration", group: "Intrusion", body: "Activity from inside the network after a breach." },
 ];
