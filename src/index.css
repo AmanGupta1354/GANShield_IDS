@@ -43,15 +43,16 @@
 
   --ink: #dbf4fc;
   --ink-muted: #a2c3cf;
-  --ink-faint: #6f93a3;
+  --ink-faint: #7a9baa;
 
   --signal: #f16f1b;
   --signal-ink: #012438;
   --signal-text: #ff8c4a;
+  --focus: #f16f1b;
   --signal-wash: rgba(241, 111, 27, 0.16);
 
-  --danger: #ff6b7d;
-  --danger-wash: rgba(255, 107, 125, 0.14);
+  --danger: #ff7d8d;
+  --danger-wash: rgba(255, 125, 141, 0.14);
   --safe: #5fe0c8;
   --safe-wash: rgba(95, 224, 200, 0.12);
 
@@ -80,17 +81,18 @@
 
   --ink: #012438;
   --ink-muted: #3b5b6c;
-  --ink-faint: #6a8796;
+  --ink-faint: #576f7b;
 
   --signal: #f16f1b;
   --signal-ink: #012438;
   --signal-text: #b2470a;
+  --focus: #b2470a;
   --signal-wash: rgba(241, 111, 27, 0.14);
 
-  --danger: #d12438;
-  --danger-wash: rgba(209, 36, 56, 0.1);
-  --safe: #0d7a68;
-  --safe-wash: rgba(13, 122, 104, 0.1);
+  --danger: #c42235;
+  --danger-wash: rgba(196, 34, 53, 0.1);
+  --safe: #0d7564;
+  --safe-wash: rgba(13, 117, 100, 0.1);
 
   --map-land: rgba(1, 36, 56, 0.08);
   --map-border: rgba(1, 36, 56, 0.28);
@@ -164,7 +166,8 @@
     outline: none;
   }
   :focus-visible {
-    outline: 2px solid var(--signal);
+    /* --focus keeps >= 3:1 against the background in both themes. */
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
     border-radius: 6px;
   }
@@ -275,7 +278,7 @@
     color: var(--ink-faint);
   }
   .field:focus {
-    border-color: var(--signal);
+    border-color: var(--focus);
     box-shadow: 0 0 0 3px var(--signal-wash);
     outline: none;
   }
