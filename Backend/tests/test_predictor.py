@@ -72,8 +72,9 @@ def test_is_suspicious_threshold_can_be_disabled(monkeypatch):
 
 def test_bundled_models_match_their_encoders():
     zero = np.zeros((1, len(FEATURE_COLUMNS)))
-    # Primary: trained on the GAN project's data, 11 classes.
-    assert len(predictor.encoder.classes_) == predictor.model.predict_proba(zero).shape[1] == 11
+    # Primary: trained on the GAN project's data, 10 classes (no Infiltration).
+    assert len(predictor.encoder.classes_) == predictor.model.predict_proba(zero).shape[1] == 10
+    assert "Infiltration" not in predictor.encoder.classes_
     assert "SSH-Bruteforce" not in predictor.encoder.classes_
     # Specialist: the original 15-class CSE-CIC-IDS2018 model.
     assert predictor.specialist is not None

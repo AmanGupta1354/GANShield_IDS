@@ -1,6 +1,9 @@
 {
-  "trained_at": "2026-12-05T13:06:26.954005+00:00",
+  "trained_at": "2026-12-05T13:31:58.054282+00:00",
   "augmentation": "tablegan_e300",
+  "dropped_labels": [
+    "Infiltration"
+  ],
   "classes": [
     "Benign",
     "Bot",
@@ -11,7 +14,6 @@
     "DoS Hulk",
     "DoS SlowHTTPTest",
     "DoS Slowloris",
-    "Infiltration",
     "SQL Injection"
   ],
   "train_rows_per_class": {
@@ -24,7 +26,6 @@
     "DoS Hulk": 42593,
     "DoS SlowHTTPTest": 24993,
     "DoS Slowloris": 24992,
-    "Infiltration": 49988,
     "SQL Injection": 1147
   },
   "feature_headers": [
@@ -222,7 +223,7 @@
       30999932.0,
       1.0,
       0.0,
-      1.0,
+      0.0,
       0.0,
       496.0,
       392.0,
@@ -239,7 +240,7 @@
       1.0,
       1.0,
       1.0,
-      1.0,
+      0.0,
       1.0,
       1.0,
       289.0,
@@ -256,7 +257,7 @@
       15.0,
       4640.0,
       26883.0,
-      62868.0,
+      26883.0,
       11.0,
       40.0,
       6154336.5,
@@ -309,7 +310,7 @@
     "tree_method": "hist",
     "validate_parameters": null,
     "verbosity": null,
-    "num_class": 11
+    "num_class": 10
   },
   "versions": {
     "xgboost": "2.0.3"
