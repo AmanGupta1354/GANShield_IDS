@@ -6,18 +6,21 @@ from datetime import datetime, timezone
 from typing import List, Optional
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends, HTTPException, status, Request
+from fastapi import Body, FastAPI, WebSocket, WebSocketDisconnect, Depends, HTTPException, status, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from config import settings, DEFAULT_SECRET_KEY
-from database import init_db, get_db, SessionLocal, FlowLog, RequestLog, User
+from config import settings, DEFAULT_SECRET_KEY, check_secret_key
+from database import (
+    init_db, get_db, SessionLocal, FlowLog, RequestLog, User, trim_request_logs,
+)
 from models import (
     UserCreate, Token, PredictionResult, LivePredictionPayload,
     BatchPredictionRequest, DashboardStats, FlowFeatures, GeoBatchRequest,
+    MAX_BATCH_FLOWS,
 )
 from geo import lookup_ip, lookup_ips
 from auth import (
@@ -65,6 +68,7 @@ manager = ConnectionManager()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    check_secret_key(settings)
     init_db()
     logger.info("✅ Database initialized")
     if predictor.is_ready:
@@ -81,8 +85,9 @@ async def lifespan(app: FastAPI):
     )
     if settings.SECRET_KEY == DEFAULT_SECRET_KEY:
         logger.warning(
-            "⚠️  Using the built-in development SECRET_KEY. Set SECRET_KEY in "
-            "Backend/.env before exposing this server beyond localhost."
+            "⚠️  Using the built-in development SECRET_KEY (allowed because "
+            "DEBUG=true). Set SECRET_KEY in Backend/.env and DEBUG=false "
+            "before exposing this server beyond localhost."
         )
     yield
     packet_capture.stop()
@@ -143,16 +148,26 @@ async def request_logging_middleware(request: Request, call_next):
     return response
 
 
+# Trimming runs every N inserts rather than on each request, so the cap is
+# soft by at most N rows but the hot path stays a single INSERT.
+_REQUEST_LOG_TRIM_EVERY = 100
+_request_log_inserts = 0
+
+
 async def _persist_request_log(record: dict):
     """A single SQLite insert + WS broadcast — cheap enough to await inline.
     Deliberately not fire-and-forget: an unawaited task queue would grow
     unbounded under sustained load, trading a latency micro-optimization
     for a memory-growth bug."""
+    global _request_log_inserts
     try:
         db = SessionLocal()
         try:
             db.add(RequestLog(**record))
             db.commit()
+            _request_log_inserts += 1
+            if _request_log_inserts % _REQUEST_LOG_TRIM_EVERY == 0:
+                trim_request_logs(db, settings.REQUEST_LOG_MAX_ROWS)
         finally:
             db.close()
         await manager.broadcast({"type": "request", "data": {
@@ -234,8 +249,14 @@ def _payload_to_dict(p: LivePredictionPayload) -> dict:
     }
 
 
+# Live capture ingests in-process via pipeline.ingest_rows(); these HTTP
+# routes are only for manual/external ingestion, so they require a login —
+# otherwise anyone who can reach the API could poison the flow log.
 @app.post("/predict/live")
-async def predict_live(payload: LivePredictionPayload):
+async def predict_live(
+    payload: LivePredictionPayload,
+    current_user: User = Depends(get_current_user),
+):
     if not predictor.is_ready:
         raise HTTPException(status_code=503, detail="ML model not loaded")
     result = await asyncio.to_thread(
@@ -247,7 +268,10 @@ async def predict_live(payload: LivePredictionPayload):
 
 
 @app.post("/predict/live/batch")
-async def predict_live_batch(payloads: List[LivePredictionPayload]):
+async def predict_live_batch(
+    payloads: List[LivePredictionPayload] = Body(max_length=MAX_BATCH_FLOWS),
+    current_user: User = Depends(get_current_user),
+):
     if not predictor.is_ready:
         raise HTTPException(status_code=503, detail="ML model not loaded")
     if not payloads:

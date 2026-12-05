@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     # from the ML flow classifier — see RequestLog / middleware in main.py)
     REQUEST_LOG_MAX_ROWS: int = 5000
 
+    # Retention caps for classified flows, one per verdict so a flood of
+    # one kind can't evict the other. Oldest rows go first; 0 disables.
+    FLOW_LOG_MAX_BENIGN_ROWS: int = 100000
+    FLOW_LOG_MAX_ATTACK_ROWS: int = 100000
+
     # Database
     DATABASE_URL: str = f"sqlite:///{BASE_DIR}/ganshield.db"
 
@@ -56,6 +61,18 @@ class Settings(BaseSettings):
         """BPF filter string scoping capture to the app's own port(s)."""
         ports = self.MONITORED_PORTS or [self.PORT]
         return " or ".join(f"tcp port {p}" for p in ports)
+
+
+def check_secret_key(cfg: "Settings") -> None:
+    """Refuse to run with the public default JWT key unless DEBUG is on —
+    anyone with the repo could otherwise forge a login token."""
+    if cfg.SECRET_KEY == DEFAULT_SECRET_KEY and not cfg.DEBUG:
+        raise RuntimeError(
+            "SECRET_KEY is the built-in development key and DEBUG is false. "
+            "Set a real SECRET_KEY in Backend/.env (for example the output of "
+            "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"`), "
+            "or set DEBUG=true for local development."
+        )
 
 
 settings = Settings()

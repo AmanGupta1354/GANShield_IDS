@@ -28,8 +28,19 @@ def test_register_duplicate_email_rejected(client):
     assert resp.status_code == 400
 
 
-def test_predict_live_requires_no_auth_and_persists(client, zero_features):
+def test_predict_live_requires_auth(client, zero_features):
     resp = client.post("/predict/live", json={"features": zero_features, "src_ip": "9.9.9.9"})
+    assert resp.status_code == 401
+    resp = client.post("/predict/live/batch", json=[{"features": zero_features}])
+    assert resp.status_code == 401
+
+
+def test_predict_live_persists_with_auth(client, auth_headers, zero_features):
+    resp = client.post(
+        "/predict/live",
+        json={"features": zero_features, "src_ip": "9.9.9.9"},
+        headers=auth_headers,
+    )
     assert resp.status_code == 200
     body = resp.json()
     assert body["processed"] == 1
@@ -41,7 +52,11 @@ def test_stats_requires_auth(client):
 
 
 def test_stats_after_prediction(client, auth_headers, zero_features):
-    client.post("/predict/live", json={"features": zero_features, "src_ip": "9.9.9.8"})
+    client.post(
+        "/predict/live",
+        json={"features": zero_features, "src_ip": "9.9.9.8"},
+        headers=auth_headers,
+    )
     resp = client.get("/stats", headers=auth_headers)
     assert resp.status_code == 200
     body = resp.json()
@@ -64,3 +79,24 @@ def test_requests_log_records_http_traffic(client, auth_headers):
     assert "/capture/status" in paths or "/auth/register" in paths
     # /health is intentionally excluded from request logging (noisy polling path)
     assert "/health" not in paths
+
+
+def test_batch_routes_reject_oversized_batches(client, auth_headers, zero_features):
+    from models import MAX_BATCH_FLOWS
+    too_many = MAX_BATCH_FLOWS + 1
+    resp = client.post(
+        "/predict/live/batch", json=[{"features": zero_features}] * too_many, headers=auth_headers
+    )
+    assert resp.status_code == 422
+    resp = client.post(
+        "/predict/batch", json={"flows": [zero_features] * too_many}, headers=auth_headers
+    )
+    assert resp.status_code == 422
+
+
+def test_live_batch_ingests_with_auth(client, auth_headers, zero_features):
+    resp = client.post(
+        "/predict/live/batch", json=[{"features": zero_features}] * 3, headers=auth_headers
+    )
+    assert resp.status_code == 200
+    assert resp.json()["processed"] == 3

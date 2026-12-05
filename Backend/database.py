@@ -54,6 +54,43 @@ class RequestLog(Base):
     content_length = Column(Integer, nullable=True)
 
 
+def trim_request_logs(db, max_rows: int) -> int:
+    """Keep request_logs at or below max_rows. Successful requests
+    (status < 400) go first so failed logins and other errors — the rows
+    that matter forensically — are kept longest. Returns rows deleted."""
+    if max_rows <= 0:
+        return 0
+    excess = db.query(RequestLog.id).count() - max_rows
+    if excess <= 0:
+        return 0
+    deleted = _delete_oldest(db, RequestLog, excess, RequestLog.status_code < 400)
+    if deleted < excess:
+        deleted += _delete_oldest(db, RequestLog, excess - deleted)
+    db.commit()
+    return deleted
+
+
+def trim_flow_logs(db, max_benign_rows: int, max_attack_rows: int) -> int:
+    """Bound flow_logs with independent caps per verdict, oldest rows first,
+    so a flood of one kind can never evict the other's history. A cap of 0
+    disables that pass. Returns rows deleted."""
+    deleted = 0
+    for is_attack, cap in ((False, max_benign_rows), (True, max_attack_rows)):
+        if cap <= 0:
+            continue
+        excess = db.query(FlowLog.id).filter(FlowLog.is_attack == is_attack).count() - cap
+        if excess > 0:
+            deleted += _delete_oldest(db, FlowLog, excess, FlowLog.is_attack == is_attack)
+    if deleted:
+        db.commit()
+    return deleted
+
+
+def _delete_oldest(db, model, n: int, *criteria) -> int:
+    ids = db.query(model.id).filter(*criteria).order_by(model.id).limit(n).subquery()
+    return db.query(model).filter(model.id.in_(ids.select())).delete(synchronize_session=False)
+
+
 def init_db():
     Base.metadata.create_all(bind=engine)
 

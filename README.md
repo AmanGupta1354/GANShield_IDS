@@ -269,6 +269,10 @@ pip install -r requirements.txt
 # MONITORED_PORTS=[8000]. Add to Backend/.env or set as an env var:
 echo "MONITORED_PORTS=[8000]" >> .env
 
+# Outside local development, copy .env.example to .env and set a real
+# SECRET_KEY. With DEBUG=false the server refuses to start on the built-in
+# development key (DEBUG defaults to true for local runs).
+
 # Start FastAPI server — this is the ONLY process you need to run.
 # The old separate `python watcher.py` step is gone: pcap_watcher now
 # calls the prediction pipeline directly, in-process.
@@ -309,8 +313,14 @@ The suite covers: BPF filter construction (`test_config.py`), the CICFlowMeter-s
 column mapping and end-to-end predict-and-persist pipeline (`test_pipeline.py`),
 PCAP → flow-row extraction and port scoping (`test_pcap_to_csv.py`), and the
 FastAPI routes including auth, `/predict/live`, `/stats`, `/capture/status`,
-and `/requests/logs` (`test_main.py`). Tests use a temp SQLite file and the
-real bundled model — no mocking of the ML pipeline.
+and `/requests/logs` (`test_main.py`), log retention (`test_retention.py`),
+geolocation (`test_geo.py`) and the predictor contract (`test_predictor.py`).
+Tests use a temp SQLite file and the real bundled model — no mocking of the
+ML pipeline.
+
+Frontend helper tests use Node's built-in runner (`npm test`), and
+`python ml/check_model.py` checks the bundled model against the serving
+contract. CI (`.github/workflows/ci.yml`) runs all of these on every push.
 
 **To validate the new traffic source manually:**
 1. Start the server (`uvicorn main:app --port 8000`) and log in via the dashboard.
@@ -345,8 +355,8 @@ python train.py         # Retrain from scratch (if needed)
 | `POST` | `/auth/register` | ❌ | Register new user |
 | `POST` | `/auth/login` | ❌ | Login, returns JWT |
 | `GET` | `/auth/me` | ✅ | Current user info |
-| `POST` | `/predict/live` | ❌ | Predict single flow (called in-process by pipeline/pcap_watcher) |
-| `POST` | `/predict/live/batch` | ❌ | Predict a batch of flows |
+| `POST` | `/predict/live` | ✅ | Ingest one flow: predict, store, broadcast (live capture ingests in-process instead) |
+| `POST` | `/predict/live/batch` | ✅ | Ingest a batch of flows |
 | `POST` | `/predict/single` | ✅ | Manual single prediction |
 | `POST` | `/predict/batch` | ✅ | Batch prediction |
 | `GET` | `/stats` | ✅ | Dashboard stats + top attacks (SQL-aggregated) |
@@ -368,6 +378,7 @@ python train.py         # Retrain from scratch (if needed)
 | **Build** | `npm run build` | Bundle for production |
 | **Preview** | `npm run preview` | Preview production build |
 | **Lint** | `npm run lint` | Run ESLint checks |
+| **Test** | `npm test` | Run frontend unit tests (Node test runner) |
 
 ---
 

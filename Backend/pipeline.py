@@ -23,7 +23,8 @@ import logging
 from datetime import datetime, timezone
 from typing import Callable, Iterable, Optional
 
-from database import FlowLog, SessionLocal
+from config import settings
+from database import FlowLog, SessionLocal, trim_flow_logs
 from predictor import predictor
 
 logger = logging.getLogger(__name__)
@@ -181,6 +182,11 @@ class FlowIngestPipeline:
                 }
                 for log in logs
             ]
+            trimmed = trim_flow_logs(
+                db, settings.FLOW_LOG_MAX_BENIGN_ROWS, settings.FLOW_LOG_MAX_ATTACK_ROWS
+            )
+            if trimmed:
+                logger.info("[pipeline] retention: trimmed %d old flow rows", trimmed)
         finally:
             db.close()
 

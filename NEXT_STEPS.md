@@ -6,9 +6,22 @@ to take this project from "working demo" to "solid project". Each item says
 [FULL_DETAIL.md](FULL_DETAIL.md) first for how the whole system fits together,
 and [DEMO_ATTACK.md](DEMO_ATTACK.md) for the attack-demo lab.
 
-Status as of this handoff: UI redesigned, core bugs fixed, 19 backend tests
-passing, no frontend tests, no CI. All code is on the `ui-redesign` branch
-(merged into `main` once as PR #2; later commits are on `ui-redesign` only).
+Status as of this handoff: UI redesigned, core bugs fixed. On the
+`next-steps-hardening` branch: all of Priority 0 is done, plus
+`ml/check_model.py`, `test_geo.py`, frontend unit tests and CI. 53 backend
+tests and 16 frontend tests pass. Items marked **✅ Done** below are complete.
+
+> **New finding: the model/encoder mismatch (do this next).** The bundled
+> `xgb_IDS_model.json` was trained with **15 classes**, but `label_encoder.pkl`
+> names only **12**. Classes 12–14 have substantial trees (class 12 is the
+> second-largest) and are predicted on real-looking inputs. Before this branch,
+> any such prediction raised inside `inverse_transform` and dropped the whole
+> capture batch. It is now served as `Unknown (class N)` (an attack verdict),
+> but that only stops the crash. CSE-CIC-IDS2018 has 15 labels (it includes
+> Brute Force -Web/-XSS, DDOS attack-HOIC and DDOS attack-LOIC-UDP and no
+> SFTP-BruteForce), so **indices 2–11 may be mislabelled too**. Find the encoder
+> that was saved with the model, or retrain (1.1). `python ml/check_model.py`
+> shows the mapping and fails until the counts match.
 
 ---
 
@@ -50,7 +63,8 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
 
 ## Priority 0 — correctness and safety (do these first)
 
-### 0.1 Protect or remove the open ingest endpoints
+### 0.1 Protect or remove the open ingest endpoints — ✅ Done
+- **Done:** both routes now require a JWT; batches are capped at 1000 flows.
 - **What:** `/predict/live` and `/predict/live/batch` require no auth, so
   anyone who can reach the API can insert fake flow rows into the DB.
 - **Why:** it lets an attacker poison the very data the dashboard shows. Fine
@@ -64,7 +78,10 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
 - **How to start:** `grep -rn "predict/live" src Backend` to confirm no caller
   depends on them, then gate or remove.
 
-### 0.2 Enforce log retention (`REQUEST_LOG_MAX_ROWS` is dead code)
+### 0.2 Enforce log retention (`REQUEST_LOG_MAX_ROWS` is dead code) — ✅ Done
+- **Done:** `request_logs` is trimmed to `REQUEST_LOG_MAX_ROWS` every 100
+  inserts (successful requests go before errors). `flow_logs` has separate
+  caps, `FLOW_LOG_MAX_BENIGN_ROWS` and `FLOW_LOG_MAX_ATTACK_ROWS`, applied after each ingest.
 - **What:** `settings.REQUEST_LOG_MAX_ROWS` (default 5000) is defined but
   **never used** — `request_logs` grows forever, and `flow_logs` only ever
   shrinks via the manual `DELETE /logs/benign`.
@@ -77,7 +94,9 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
   LIMIT N)`), and add a `flow_logs` retention policy (age- or count-based).
   Add a test.
 
-### 0.3 Require a real `SECRET_KEY` outside local dev
+### 0.3 Require a real `SECRET_KEY` outside local dev — ✅ Done
+- **Done:** startup fails when `SECRET_KEY` is the default and `DEBUG=false`.
+  See `Backend/.env.example`.
 - **What:** the JWT signing key defaults to a public constant
   (`DEFAULT_SECRET_KEY`). There's a startup warning now, but it still runs.
 - **Why:** anyone with the repo can forge a login token.
@@ -86,7 +105,9 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
   `SECRET_KEY == DEFAULT_SECRET_KEY` and `DEBUG` is false. Document putting a
   real key in `Backend/.env`.
 
-### 0.4 Add a LICENSE file
+### 0.4 Add a LICENSE file — ✅ Done
+- **Done:** MIT `LICENSE` added (holder: "The GANShield IDS authors"; edit if
+  you want named authors).
 - **What:** the README shows an MIT badge, but there is no `LICENSE` file.
 - **Why:** "open source" with no license file is legally "all rights reserved".
 - **How to start:** add an MIT `LICENSE` with the authors/year, or change the
@@ -102,12 +123,14 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
 - **Why:** for a research project the model has to be reproducible, and a mentor
   will ask "how was it trained and how good is it?"
 - **Where:** `ml/`. The model contract is fixed by `FEATURE_COLUMNS` in
-  `Backend/predictor.py` (77 features, exact order) and the 12-class
-  `LabelEncoder`.
+  `Backend/predictor.py` (78 features, exact order) and the class
+  `LabelEncoder` (see the mismatch note at the top).
+- **Progress:** `check_model.py` and `ml/requirements.txt` are ✅ done.
+  `train.py` and `test.py` remain.
 - **How to start:** `check_model.py` is the easy win — load
   `Backend/model/xgb_IDS_model.json` + `label_encoder.pkl` and print the
   classes, feature count, and basic tree stats. Then `train.py`: document where
-  to get CSE-CIC-IDS2018, the preprocessing to the 77 columns, the train/test
+  to get CSE-CIC-IDS2018, the preprocessing to the 78 columns, the train/test
   split, and `model.save_model(...)` + pickled encoder. `test.py`: a
   classification report + confusion matrix on a held-out split. These scripts
   need pandas/scikit-learn/xgboost (heavier than the server `requirements.txt`)
@@ -135,7 +158,11 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
 
 ## Priority 2 — testing
 
-### 2.1 Add frontend tests (there are none)
+### 2.1 Add frontend tests — ✅ Done (helpers)
+- **Done:** `npm test` runs `src/lib/__tests__/*.test.js` with Node's built-in
+  runner (no extra deps) and covers `format.js`, `errors.js` (`describeError`)
+  and `traffic.js` (`buildTraffic`). Component tests would still need
+  Vitest + Testing Library + jsdom.
 - **What:** no Vitest/Jest/Testing-Library setup; `package.json` has no `test`
   script.
 - **Why:** the whole UI is untested; regressions in parsing/formatting will go
@@ -147,7 +174,9 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
   add `"test": "vitest"` to `package.json`, and write a few `*.test.js` for the
   helpers before touching components.
 
-### 2.2 Grow backend coverage
+### 2.2 Grow backend coverage — partly done
+- **Done:** `test_geo.py`, `test_retention.py`, `test_predictor.py`, auth on
+  ingest routes. Still open: `resolve_interface`, pcap rotation, expired tokens.
 - **What:** 19 tests exist (good), but gaps remain: `geo.py` (private-IP
   detection, API fallback), `packet_capture.resolve_interface`, the file
   rotation/archival in `pcap_watcher.py`, and auth edge cases (expired token,
@@ -156,7 +185,9 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
   real model).
 - **How to start:** add `test_geo.py` first — it's pure and needs no capture.
 
-### 2.3 Continuous integration
+### 2.3 Continuous integration — ✅ Done
+- **Done:** `.github/workflows/ci.yml` runs backend pytest, frontend
+  lint/test/build, and `check_model.py` (non-blocking until the encoder is fixed).
 - **What:** no `.github/workflows/`. Nothing runs tests/lint on push.
 - **Why:** CI is what keeps the above from rotting.
 - **How to start:** one workflow with two jobs — backend (`pip install -r
