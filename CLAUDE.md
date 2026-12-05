@@ -2,7 +2,7 @@
 
 > A complete walkthrough of what GANShield IDS is, how every part works, and how to run it on your own machine.
 > First written after reading the whole codebase and running it end to end on localhost (Windows 11, 4 Dec 2026).
-> Updated 5 Dec 2026 for the hardening work: accounts and roles, the corrected 15-class model labels, retention, Docker, CI and dependency upgrades.
+> Updated 5 Dec 2026 for the hardening work (accounts and roles, retention, Docker, CI, dependency upgrades) and the new GAN-augmented model.
 > What is still to do lives in [NEXT_STEPS.md](NEXT_STEPS.md).
 
 Repository: https://github.com/AmanGupta1354/GANShield_IDS
@@ -41,35 +41,31 @@ It watches the network traffic that reaches **this application's own port(s)** (
 
 1. **Captures** raw packets with Scapy (through Npcap on Windows).
 2. **Groups** the packets into network *flows* and computes **78 statistical features** per flow, the same features that CICFlowMeter produces for the CSE-CIC-IDS2018 dataset.
-3. **Classifies** each flow with a pre-trained **XGBoost** model into one of **15 classes**: Benign, or one of 14 attack types. Low-confidence attack calls are flagged as *Suspicious*.
+3. **Classifies** each flow with two **XGBoost** models into one of **13 classes**: Benign, or one of 12 attack types. A primary model (trained with TableGAN-augmented data) decides every verdict; the original model is consulted only for FTP/SSH brute force. Low-confidence attack calls are flagged as *Suspicious*.
 4. **Stores** every result in a SQLite database (with retention caps).
 5. **Streams** the results live over an authenticated **WebSocket** to a **React dashboard**, which shows counters, charts, a world map of source IPs, and a searchable flow log table.
 
 A second, independent channel logs every **HTTP request** that reaches the API (method, path, status, latency, client IP). This gives application-layer visibility next to the flow-level ML verdicts.
 
-### Attack classes the model knows
+### Attack classes the models know
 
-In model output order (class index → label):
-
-| # | Class | Meaning |
+| Class | Detected by | Meaning |
 |---|---|---|
-| 0 | Benign | Normal traffic |
-| 1 | Bot | Botnet command-and-control traffic |
-| 2 | Brute Force -Web | Repeated logins against a web application |
-| 3 | Brute Force -XSS | Automated cross-site scripting payloads |
-| 4 | DDOS attack-HOIC | High-rate HTTP flood from HOIC |
-| 5 | DDOS attack-LOIC-UDP | UDP flood from LOIC |
-| 6 | DDoS attacks-LOIC-HTTP | HTTP flood from LOIC |
-| 7 | DoS attacks-GoldenEye | GoldenEye HTTP DoS |
-| 8 | DoS attacks-Hulk | Hulk HTTP DoS |
-| 9 | DoS attacks-SlowHTTPTest | Slow-body / slow-read HTTP DoS |
-| 10 | DoS attacks-Slowloris | Slow-header HTTP DoS |
-| 11 | FTP-BruteForce | Password guessing on FTP |
-| 12 | Infilteration | Internal network infiltration (spelling as in the dataset) |
-| 13 | SQL Injection | SQLi attack traffic |
-| 14 | SSH-Bruteforce | Password guessing on SSH |
+| Benign | primary | Normal traffic |
+| Bot | primary | Botnet command-and-control traffic |
+| Brute Force Web | primary | Repeated logins against a web application |
+| Brute Force XSS | primary | Automated cross-site scripting payloads |
+| DDoS | primary | Floods from many sources (LOIC-HTTP, LOIC-UDP and HOIC merged) |
+| DoS GoldenEye | primary | GoldenEye HTTP DoS |
+| DoS Hulk | primary | Hulk HTTP DoS |
+| DoS SlowHTTPTest | primary | Slow-body / slow-read HTTP DoS |
+| DoS Slowloris | primary | Slow-header HTTP DoS |
+| FTP-BruteForce | specialist | Password guessing on FTP |
+| Infiltration | primary | Activity from inside the network after a breach |
+| SQL Injection | primary | SQLi attack traffic |
+| SSH-Bruteforce | specialist | Password guessing on SSH |
 
-> The label file originally shipped with the model named only 12 classes (including a non-existent "SFTP-BruteForce") and mislabelled most attacks. It was rebuilt; see [Section 7](#7-machine-learning-model).
+How the primary model was trained and how well it does: [ml/REPORT.md](ml/REPORT.md) and [Section 7](#7-machine-learning-model).
 
 ---
 
@@ -254,17 +250,21 @@ GANShield_IDS/
 │   ├── Dockerfile, .dockerignore
 │   ├── .env.example           # Every setting worth changing, documented
 │   ├── model/
-│   │   ├── xgb_IDS_model.json # Trained XGBoost classifier (15 classes, 78 features)
-│   │   └── label_encoder.pkl  # LabelEncoder (15 classes, rebuilt by ml/rebuild_encoder.py)
+│   │   ├── xgb_IDS_model.json # Primary XGBoost classifier (11 classes, 78 features, TableGAN-augmented)
+│   │   ├── label_encoder.pkl  # Its LabelEncoder
+│   │   ├── metadata.json      # Training rows per class, parameters, feature order
+│   │   └── specialist/        # Original 15-class model + encoder, used for FTP/SSH only
 │   ├── pcap_output/, flow_output/, attack_log/   # Runtime output (git-ignored)
-│   └── tests/                 # pytest suite (105 tests)
+│   └── tests/                 # pytest suite (109 tests)
 │
 └── ml/
+    ├── augment_benchmark.py   # Benchmark GAN/SMOTE/oversampling arms and train the deployed model
+    ├── REPORT.md              # How the deployed model was chosen, with real metrics
     ├── data.py                # Shared CSV loading, cleaning identical to the live pipeline
     ├── train.py               # Train the classifier from CSE-CIC-IDS2018 CSVs
     ├── test.py                # Evaluate → ml/REPORT.md (per-class metrics, confusion matrix)
     ├── check_model.py         # Inspect the bundled model, check it against the serving code
-    ├── rebuild_encoder.py     # Verify and rebuild the 15-class label encoder
+    ├── rebuild_encoder.py     # Verify and rebuild the original (specialist) model's encoder
     ├── requirements.txt
     └── tests/                 # End-to-end tests on synthetic CSVs
 ```
@@ -343,11 +343,12 @@ A pure-Python re-implementation of CICFlowMeter:
 
 ### 6.8 `predictor.py`: the inference engine
 
-- Loads `model/xgb_IDS_model.json` into an `xgboost.XGBClassifier` and `model/label_encoder.pkl` with pickle.
+- Loads the **primary** model (`model/xgb_IDS_model.json` + `label_encoder.pkl`, 11 classes) and, if present, the **specialist** (`model/specialist/`, the original 15-class model).
 - `FEATURE_COLUMNS` fixes the order of the **78** features. Missing features default to `0.0`.
-- `predict()` and `predict_batch()` return `label`, `confidence` (the predicted class's probability) and `is_attack` (`label != "Benign"`). Batch results also carry `suspicious`: an attack verdict below `SUSPICIOUS_CONFIDENCE` (0.6 by default). The label itself stays the plain class name, so stats group confident and unsure hits together.
-- If the model ever outputs a class the encoder can't name, it is reported as `Unknown (class N)` instead of crashing the batch.
-- If the files are missing, the server still starts, but prediction endpoints return HTTP 503.
+- Every flow is classified by the primary model. If the specialist names one of `SPECIALIST_CLASSES` (FTP-BruteForce, SSH-Bruteforce) with at least `SPECIALIST_MIN_CONFIDENCE` (0.9), its verdict replaces the primary's. It never overrides with any other class. Across 2.35M non-SSH/FTP flows it fired 0.01% of the time (see ml/REPORT.md).
+- `predict()` and `predict_batch()` return `label`, `confidence` and `is_attack` (`label != "Benign"`); batch results also carry `suspicious` (an attack verdict below `SUSPICIOUS_CONFIDENCE`, 0.6 by default). The label stays the plain class name, so stats group confident and unsure hits together.
+- If a model ever outputs a class its encoder can't name, it is reported as `Unknown (class N)` instead of crashing the batch.
+- If the primary files are missing, the server still starts, but prediction endpoints return HTTP 503. A missing specialist only logs a warning.
 
 ### 6.9 `geo.py`: IP geolocation
 
@@ -370,33 +371,38 @@ This re-ingests every CSV in a folder through the same pipeline. It is **not** n
 
 ## 7. Machine-learning model
 
-| Item | Detail |
-|---|---|
-| Algorithm | XGBoost gradient-boosted trees (`XGBClassifier`), multi-class, 150 rounds |
-| Training data | CSE-CIC-IDS2018 (Canadian Institute for Cybersecurity) |
-| Input | 78 numeric flow features in the fixed order of `FEATURE_COLUMNS` |
-| Output | Class index 0–14 → decoded by the `LabelEncoder` into one of the 15 labels in [Section 1](#1-what-the-project-is) |
-| Confidence | `predict_proba()[predicted_class]` |
-| Files | `Backend/model/xgb_IDS_model.json` (native XGBoost format), `Backend/model/label_encoder.pkl` |
+| Item | Primary model | Specialist model |
+|---|---|---|
+| Algorithm | XGBoost (`XGBClassifier`), 300 trees, depth 8 | XGBoost, 150 rounds |
+| Training data | GANShield GAN project: streaming subset (10 attack classes), Friday-23-02 and Thursday-22-02 (Benign + web attacks), + TableGAN rows for the 5 scarce classes; 2.39M rows | All of CSE-CIC-IDS2018 (original training code not available) |
+| Classes | 11 (see Section 1) | 15; only FTP-BruteForce and SSH-Bruteforce are used |
+| Files | `Backend/model/xgb_IDS_model.json`, `label_encoder.pkl`, `metadata.json` | `Backend/model/specialist/` |
 
-**The label fix.** The model has 15 outputs, but the encoder that shipped with it had only 12 names, so most attacks were shown under the wrong name. The original encoder was not available, so the correct one was inferred from the model itself. A `LabelEncoder` fitted on the 15 CSE-CIC-IDS2018 labels sorts them in Python string order, and the model's behaviour matches that order:
+Both read the same 78 features in the order of `FEATURE_COLUMNS`. Confidence is the predicted class's probability.
 
-- Changing a flow's destination port to 22 (SSH) raises class 14, SSH-Bruteforce.
-- Port 21 (FTP) raises classes 9 and 11 equally (SlowHTTPTest and FTP-BruteForce, which are near-identical on port 21 in that dataset).
-- Switching TCP to UDP raises class 5, LOIC-UDP.
+**How the primary model was chosen** (`ml/augment_benchmark.py`, full results in [ml/REPORT.md](ml/REPORT.md)). Six arms trained the same XGBoost on different data: real only, + CTGAN rows (150 and 300 epochs), + TableGAN rows (300 epochs), + random oversampling, + SMOTE. The main, leak-free test trains on Friday-23-02 and scores Thursday-22-02, a day the GANs never saw:
 
-`python ml/rebuild_encoder.py` re-runs these checks before writing the encoder, and CI runs them with `--check`. This is strong evidence, not proof; real metrics on the dataset are the confirmation (see NEXT_STEPS.md).
+| Arm | Web-attack F1 | Attack detection | Benign false alarms |
+|---|---|---|---|
+| Real only | 0.851 | 99.4% | 0.20% |
+| **TableGAN (deployed)** | **0.862** | **100%** | 0.20% |
+| CTGAN 150 epochs | 0.865 | 97.1% | 0.20% |
+| SMOTE | 0.847 | 100% | 0.24% |
+
+Two findings mattered most: training with ~1M Benign rows (not 50k) cut false alarms on a new day from 16% to 0.2%, mostly by stopping Benign being called Infiltration; and the GAN gain is real but modest. On the same Thursday test the original model scored web-attack F1 0.756 with 72.9% detection.
+
+**The original model's labels.** It has 15 outputs, but the encoder shipped with it named only 12, so most attacks were shown under the wrong name. The correct order (the 15 CSE-CIC-IDS2018 labels, sorted) was inferred from the model and is re-checked by `ml/rebuild_encoder.py --check` in CI; its correct naming of real Thursday web attacks confirms it.
 
 **Scripts.**
 
 | Script | What it does |
 |---|---|
-| `ml/check_model.py` | Prints classes, feature count and tree stats; fails if the model, encoder and `FEATURE_COLUMNS` disagree |
-| `ml/rebuild_encoder.py` | Verifies the label order against the model and writes the encoder |
-| `ml/train.py --data-dir <csvs>` | Trains a new model with bounded-memory per-class sampling, stratified split and early stopping; writes `ml/artifacts/`; `--install` copies into `Backend/model/` |
-| `ml/test.py` | Per-class precision/recall/F1, attack detection and false-positive rates, confusion matrix → `ml/REPORT.md` |
+| `ml/augment_benchmark.py --gan-dir <ganshield_gan_wip>` | Benchmarks the augmentation arms (cross-day + split); `--final <arm>` trains the deployed model |
+| `ml/check_model.py` | Prints classes, feature count and tree stats; fails if model, encoder and `FEATURE_COLUMNS` disagree (CI runs it for both models) |
+| `ml/rebuild_encoder.py` | Verifies the specialist's label order against the model and writes its encoder |
+| `ml/train.py`, `ml/test.py` | Generic training / evaluation on any labelled CICFlowMeter CSVs |
 
-**Why CSE-CIC-IDS2018 features work on live traffic.** The model reads only flow *statistics* (sizes, timings, flags), which are visible even when the payload is encrypted (HTTPS). The flip side is that it cannot see request contents, such as an SQL injection string inside a POST body. It was also trained on a different network, so live traffic can be mislabelled; that is what the *Suspicious* flag softens.
+**Why CSE-CIC-IDS2018 features work on live traffic.** The models read only flow *statistics* (sizes, timings, flags), which are visible even when the payload is encrypted. The flip side is that they cannot see request contents, such as an SQL injection string inside a POST body. They were also trained on a different network, so live traffic can be mislabelled; that is what the *Suspicious* flag softens.
 
 ---
 
@@ -578,7 +584,9 @@ VITE_WS_URL=ws://localhost:8000/ws/live
 | `GEO_PROVIDER` / `GEOIP_DB_PATH` | `ip-api` / empty | Geolocation provider; path to a GeoLite2-City `.mmdb` for `maxmind` |
 | `CORS_ORIGINS` | localhost 5173/5174/3000 | JSON list of browser origins allowed to call the API |
 | `DATABASE_URL` | `sqlite:///Backend/ganshield.db` | SQLAlchemy URL |
-| `MODEL_PATH`, `ENCODER_PATH` | `Backend/model/...` | ML artefacts |
+| `MODEL_PATH`, `ENCODER_PATH` | `Backend/model/...` | Primary model artefacts |
+| `SPECIALIST_MODEL_PATH`, `SPECIALIST_ENCODER_PATH` | `Backend/model/specialist/...` | Specialist (original) model |
+| `SPECIALIST_CLASSES` / `SPECIALIST_MIN_CONFIDENCE` | FTP-BruteForce, SSH-Bruteforce / 0.9 | Classes the specialist may override with; `[]` disables it |
 
 ### Frontend container (Docker)
 | Variable | Default | Meaning |
@@ -740,7 +748,7 @@ cd Backend
 python -m pytest tests -q
 ```
 
-**105 backend tests**, using a temporary SQLite file (`tests/conftest.py`, which turns on open registration and provides `auth_headers` (admin) and `viewer_headers` (view-only) fixtures) and the real bundled model:
+**109 backend tests**, using a temporary SQLite file (`tests/conftest.py`, which turns on open registration and provides `auth_headers` (admin) and `viewer_headers` (view-only) fixtures) and the real bundled model:
 
 | File | What it checks |
 |---|---|
@@ -749,7 +757,7 @@ python -m pytest tests -q
 | `test_auth.py` | Expired, forged, subject-less and unknown-user tokens, wrong passwords, long passwords |
 | `test_accounts.py` | First-account admin, closed sign-up, invite codes, admin-only routes, login rate limit, admin migration |
 | `test_pipeline.py`, `test_pcap_to_csv.py`, `test_pcap_watcher.py` | Column mapping, ingest, flow extraction and orientation, file rotation and archival |
-| `test_predictor.py`, `test_suspicious.py` | Feature order, label decoding, encoder/model match, suspicious flag and its migration |
+| `test_predictor.py`, `test_suspicious.py` | Feature order, label decoding, both models match their encoders, specialist override rules, suspicious flag and its migration |
 | `test_retention.py` | Request and flow retention caps |
 | `test_websocket.py` | WS auth, broadcasts, slow-client queue |
 | `test_geo.py`, `test_packet_capture.py`, `test_capture_errors.py` | Geolocation providers, interface resolution, capture error reporting |
@@ -764,7 +772,7 @@ npm run lint; npm test; npm run build
 python -m pytest ml/tests -q; python ml/check_model.py; python ml/rebuild_encoder.py --check
 ```
 
-`npm test` runs 23 tests for the helpers in `src/lib/`; `ml/tests` runs `train.py` and `test.py` end to end on synthetic CSVs.
+`npm test` runs 23 tests for the helpers in `src/lib/`; `ml/tests` runs `train.py`, `test.py` and `augment_benchmark.py` end to end on synthetic data.
 
 **CI** (`.github/workflows/ci.yml`) runs all of the above on every push, builds both Docker images and checks the frontend container's security headers. **`audit.yml`** runs `pip-audit` and `npm audit` weekly and on dependency changes.
 
@@ -795,13 +803,14 @@ python -m pytest ml/tests -q; python ml/check_model.py; python ml/rebuild_encode
 
 ## 17. Known limitations
 
-1. **No real model metrics yet.** The tooling exists (`ml/test.py`), but it hasn't been run on CSE-CIC-IDS2018. That run also confirms the rebuilt label encoder. See NEXT_STEPS.md.
-2. **Train/live domain gap.** The model learned another network; live verdicts can be wrong. Low-confidence attacks are flagged *Suspicious*; retraining on your own labelled lab captures is the real fix.
-3. **Payload-blind by design.** Flow statistics cannot detect content-based attacks (for example, an SQLi string in a request body). The request log gives visibility but is not fed to the model.
-4. **No user-management UI.** Promote or remove accounts in SQLite. Sign-out only clears the browser's token; tokens stay valid for 24 hours.
-5. **In-memory runtime state.** The login rate limit and port changes reset on restart.
-6. **Geo map.** The default ip-api.com provider is online and rate-limited (use MaxMind for offline), and private or loopback IPs are not mapped.
-7. **Old rows keep old labels.** Flows stored before the encoder fix still carry the old, wrong names; clear them for a clean start.
+1. **FTP/SSH brute force come from the original model**, which can't be measured here; it also renames ~2% of SlowHTTPTest flows FTP-BruteForce (those two are near-identical in the dataset). The DDoS tools are merged into one class.
+2. **Only three classes have an unseen test day** (Brute Force Web / XSS / SQL Injection); the rest are scored in-distribution. See ml/REPORT.md.
+3. **Train/live domain gap.** The models learned another network; live verdicts can be wrong. Low-confidence attacks are flagged *Suspicious*; retraining on your own labelled captures is the real fix.
+4. **Payload-blind by design.** Flow statistics cannot detect content-based attacks (for example, an SQLi string in a request body). The request log gives visibility but is not fed to the model.
+5. **No user-management UI.** Promote or remove accounts in SQLite. Sign-out only clears the browser's token; tokens stay valid for 24 hours.
+6. **In-memory runtime state.** The login rate limit and port changes reset on restart.
+7. **Geo map.** The default ip-api.com provider is online and rate-limited (use MaxMind for offline), and private or loopback IPs are not mapped.
+8. **Old rows keep old labels.** Flows stored by earlier models keep their old label names; clear them for a clean start.
 
 ---
 

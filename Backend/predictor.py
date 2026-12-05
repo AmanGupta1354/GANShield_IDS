@@ -33,56 +33,101 @@ FEATURE_COLUMNS = [
 BENIGN_LABEL = "Benign"
 
 
+def _load_artifacts(model_path: Path, encoder_path: Path):
+    """Load an XGBoost model (.json native, or .pkl/.joblib wrapper) and its
+    LabelEncoder. Both files are the repo's own artefacts."""
+    if not model_path.exists():
+        raise FileNotFoundError(f"Model file not found: {model_path}")
+    if not encoder_path.exists():
+        raise FileNotFoundError(f"Encoder file not found: {encoder_path}")
+    if model_path.suffix.lower() in (".pkl", ".joblib"):
+        import joblib
+        model = joblib.load(str(model_path))
+    else:
+        model = xgb.XGBClassifier()
+        model.load_model(str(model_path))
+    with open(encoder_path, "rb") as f:
+        encoder = pickle.load(f)
+    return model, encoder
+
+
 class IDSPredictor:
+    """Primary classifier, plus an optional specialist model.
+
+    The primary model (trained on the GANShield GAN project's data) has no
+    FTP/SSH brute-force classes. The specialist (the original CSE-CIC-IDS2018
+    model) has seen those attacks; when it names one of SPECIALIST_CLASSES
+    with at least SPECIALIST_MIN_CONFIDENCE, its verdict replaces the
+    primary's. It never overrides with any other class."""
+
     def __init__(self):
         self.model = None
         self.encoder = None
+        self.specialist = None
+        self.specialist_encoder = None
         self._warned_classes = set()
         self._load()
 
     def _load(self):
         try:
-            model_path = Path(settings.MODEL_PATH)
-            encoder_path = Path(settings.ENCODER_PATH)
-
-            if not model_path.exists():
-                raise FileNotFoundError(f"Model file not found: {model_path}")
-            if not encoder_path.exists():
-                raise FileNotFoundError(f"Encoder file not found: {encoder_path}")
-
-            # ── Load XGBoost model ─────────────────────────────────────────────
-            # .json  → use load_model()   (XGBoost native format)
-            # .pkl   → use pickle / joblib (scikit-learn wrapper format)
-            suffix = model_path.suffix.lower()
-            if suffix == ".json":
-                self.model = xgb.XGBClassifier()
-                self.model.load_model(str(model_path))
-            elif suffix in (".pkl", ".joblib"):
-                import joblib
-                self.model = joblib.load(str(model_path))
-            else:
-                # Try XGBoost native as fallback
-                self.model = xgb.XGBClassifier()
-                self.model.load_model(str(model_path))
-
-            # ── Load LabelEncoder ──────────────────────────────────────────────
-            with open(encoder_path, "rb") as f:
-                self.encoder = pickle.load(f)
-
+            self.model, self.encoder = _load_artifacts(
+                Path(settings.MODEL_PATH), Path(settings.ENCODER_PATH))
             logger.info(
-                f"✅ Model loaded ({suffix}) — "
-                f"{len(self.encoder.classes_)} classes: {list(self.encoder.classes_)}"
+                f"✅ Model loaded — {len(self.encoder.classes_)} classes: "
+                f"{list(self.encoder.classes_)}"
             )
-
         except Exception as e:
             logger.warning(
                 f"⚠️  Model load failed: {e}\n"
                 f"    MODEL_PATH   = {settings.MODEL_PATH}\n"
-                f"    ENCODER_PATH = {settings.ENCODER_PATH}\n"
-                f"    Check these files exist in backend/model/"
+                f"    ENCODER_PATH = {settings.ENCODER_PATH}"
             )
             self.model = None
             self.encoder = None
+            return
+        if not settings.SPECIALIST_CLASSES:
+            return
+        try:
+            self.specialist, self.specialist_encoder = _load_artifacts(
+                Path(settings.SPECIALIST_MODEL_PATH), Path(settings.SPECIALIST_ENCODER_PATH))
+            logger.info(f"✅ Specialist model loaded for {settings.SPECIALIST_CLASSES}")
+        except Exception as e:
+            logger.warning(f"⚠️  Specialist model not loaded ({e}); "
+                           f"{settings.SPECIALIST_CLASSES} won't be detected")
+            self.specialist = None
+            self.specialist_encoder = None
+
+    @staticmethod
+    def _matrix(features_list: list) -> np.ndarray:
+        x = np.array(
+            [[features.get(col, 0.0) for col in FEATURE_COLUMNS] for features in features_list],
+            dtype=np.float64,
+        )
+        # Replace NaN / Inf that CICFlowMeter sometimes produces
+        return np.nan_to_num(x, nan=0.0, posinf=1e9, neginf=-1e9)
+
+    def _classify(self, x: np.ndarray) -> list:
+        """(label, confidence, is_attack) per row."""
+        probas = self.model.predict_proba(x)
+        out = []
+        for row in probas:
+            pred_class = int(np.argmax(row))
+            label, is_attack = self._decode(pred_class)
+            out.append((label, float(row[pred_class]), is_attack))
+        if self.specialist is not None:
+            self._apply_specialist(x, out)
+        return out
+
+    def _apply_specialist(self, x: np.ndarray, out: list):
+        classes = list(self.specialist_encoder.classes_)
+        watch = [classes.index(c) for c in settings.SPECIALIST_CLASSES if c in classes]
+        if not watch:
+            return
+        probas = self.specialist.predict_proba(x)
+        for i, row in enumerate(probas):
+            top = int(np.argmax(row))
+            if top in watch and row[top] >= settings.SPECIALIST_MIN_CONFIDENCE:
+                out[i] = (classes[top], float(row[top]), True)
 
     def predict(self, features: dict) -> Tuple[str, float, bool]:
         if self.model is None or self.encoder is None:
@@ -90,22 +135,7 @@ class IDSPredictor:
                 "ML model is not loaded. "
                 "Check MODEL_PATH and ENCODER_PATH in config.py."
             )
-
-        # Build feature vector in the correct column order
-        x = np.array(
-            [[features.get(col, 0.0) for col in FEATURE_COLUMNS]],
-            dtype=np.float64,
-        )
-        # Replace NaN / Inf that CICFlowMeter sometimes produces
-        x = np.nan_to_num(x, nan=0.0, posinf=1e9, neginf=-1e9)
-
-        pred_class = int(self.model.predict(x)[0])
-        proba = self.model.predict_proba(x)[0]
-        confidence = float(proba[pred_class])
-
-        label, is_attack = self._decode(pred_class)
-
-        return label, confidence, is_attack
+        return self._classify(self._matrix([features]))[0]
 
     @staticmethod
     def is_suspicious(confidence: float, is_attack: bool) -> bool:
@@ -115,12 +145,10 @@ class IDSPredictor:
         return is_attack and confidence < settings.SUSPICIOUS_CONFIDENCE
 
     def _decode(self, pred_class: int) -> Tuple[str, bool]:
-        """Map a model class index to (label, is_attack).
-
-        The bundled model was trained with 15 classes but the bundled
-        LabelEncoder only knows 12, so indices 12-14 have no name. Rather
-        than let inverse_transform raise (which drops the whole batch),
-        report them as an unnamed non-benign verdict."""
+        """Map a model class index to (label, is_attack). An index the
+        encoder can't name (a model/encoder mismatch) is reported as an
+        unnamed non-benign verdict instead of raising, which would drop the
+        whole batch."""
         if 0 <= pred_class < len(self.encoder.classes_):
             label = self.encoder.inverse_transform([pred_class])[0]
             return label, label.lower() != BENIGN_LABEL.lower()
@@ -136,34 +164,17 @@ class IDSPredictor:
     def predict_batch(self, features_list: list) -> list:
         if not features_list:
             return []
-            
         if self.model is None or self.encoder is None:
             raise RuntimeError("ML model is not loaded. Check MODEL_PATH and ENCODER_PATH in config.py.")
-            
-        # Build 2D numpy array for batch
-        rows = []
-        for features in features_list:
-            rows.append([features.get(col, 0.0) for col in FEATURE_COLUMNS])
-            
-        x_batch = np.array(rows, dtype=np.float64)
-        x_batch = np.nan_to_num(x_batch, nan=0.0, posinf=1e9, neginf=-1e9)
-        
-        pred_classes = self.model.predict(x_batch)
-        probas = self.model.predict_proba(x_batch)
-        
-        results = []
-        for i, pred_class in enumerate(pred_classes):
-            pred_class = int(pred_class)
-            confidence = float(probas[i][pred_class])
-            label, is_attack = self._decode(pred_class)
-            results.append({
+        return [
+            {
                 "label": label,
                 "confidence": confidence,
                 "is_attack": is_attack,
                 "suspicious": self.is_suspicious(confidence, is_attack),
-            })
-            
-        return results
+            }
+            for label, confidence, is_attack in self._classify(self._matrix(features_list))
+        ]
 
     @property
     def is_ready(self) -> bool:

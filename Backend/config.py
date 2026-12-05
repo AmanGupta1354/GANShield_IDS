@@ -32,6 +32,15 @@ class Settings(BaseSettings):
     MODEL_PATH: str = str(BASE_DIR / "model" / "xgb_IDS_model.json")
     ENCODER_PATH: str = str(BASE_DIR / "model" / "label_encoder.pkl")
 
+    # Specialist model (the original CSE-CIC-IDS2018 model), consulted only
+    # for classes the primary model lacks. Its verdict replaces the primary
+    # one when it names one of SPECIALIST_CLASSES with at least this
+    # confidence. An empty SPECIALIST_CLASSES disables it.
+    SPECIALIST_MODEL_PATH: str = str(BASE_DIR / "model" / "specialist" / "xgb_IDS_model.json")
+    SPECIALIST_ENCODER_PATH: str = str(BASE_DIR / "model" / "specialist" / "label_encoder.pkl")
+    SPECIALIST_CLASSES: List[str] = ["FTP-BruteForce", "SSH-Bruteforce"]
+    SPECIALIST_MIN_CONFIDENCE: float = 0.9
+
     # CICFlowMeter (Python package – no Java JAR needed)
     FLOW_OUTPUT_DIR: str = str(BASE_DIR / "flow_output")
     FLOW_CSV_FILENAME: str = "flow_output.csv"

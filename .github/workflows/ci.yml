@@ -46,6 +46,7 @@ jobs:
           cache-dependency-path: ml/requirements.txt
       - run: pip install -r ml/requirements.txt
       - run: python ml/check_model.py
+      - run: python ml/check_model.py --model Backend/model/specialist/xgb_IDS_model.json --encoder Backend/model/specialist/label_encoder.pkl
       - run: python ml/rebuild_encoder.py --check
 
   frontend:
