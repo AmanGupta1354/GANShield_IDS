@@ -281,14 +281,20 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
 
 ## Priority 5 — deployment and docs
 
-### 5.1 Dockerize
+### 5.1 Dockerize — ✅ Done (built in CI)
+- **Done:** `Backend/Dockerfile` (non-root, SQLite on `/data`), root
+  `Dockerfile` (Vite build -> nginx), `docker-compose.yml`, and
+  `docker-compose.capture.yml` for Linux hosts. The images were not built
+  locally (Docker Desktop wasn't running); the CI `docker` job builds both.
 - **What:** no `Dockerfile` / `docker-compose.yml`. Setup is manual.
 - **How to start:** one container for the backend (note: packet capture needs
   host networking + `NET_RAW`, so capture may be limited in a container — the
   REST/ML/API parts containerize cleanly), one static build for the frontend,
   and a compose file. Document the capture caveat.
 
-### 5.2 Production frontend config
+### 5.2 Production frontend config — ✅ Documented
+- **Done:** README "Docker" section covers the build-time API URL and
+  `CORS_ORIGINS`.
 - **What:** `VITE_API_URL`/`VITE_WS_URL` are baked at build time; CORS is
   hardcoded. A deployed frontend needs its real API origin.
 - **How to start:** document the prod build (`npm run build` → serve `dist/`)
