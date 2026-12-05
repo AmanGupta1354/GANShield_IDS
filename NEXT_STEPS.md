@@ -215,7 +215,9 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
 
 ## Priority 3 — backend robustness
 
-### 3.1 Capture resilience and status surfacing
+### 3.1 Capture resilience and status surfacing — ✅ Done
+- **Done:** `/capture/status` returns `last_error` and the dashboard shows it
+  under the status line (including when capture stopped itself).
 - **What:** capture stops itself after 5 consecutive sniff errors
   (`packet_capture.py`) but the dashboard won't say *why* it stopped.
 - **How to start:** expose the last capture error in `/capture/status` and show
