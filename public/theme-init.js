@@ -6,5 +6,7 @@
     var saved = localStorage.getItem("ganshield_theme");
     var theme = saved || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
     document.documentElement.dataset.theme = theme;
-  } catch (e) {}
+  } catch {
+    // Storage or matchMedia unavailable: keep the default dark theme.
+  }
 })();
