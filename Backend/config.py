@@ -17,6 +17,17 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
 
+    # Accounts. The first account to sign up becomes the admin; after that,
+    # sign-up needs INVITE_CODE (if set) unless ALLOW_OPEN_REGISTRATION is on.
+    # Only admins can control capture, change ports, ingest or delete flows.
+    ALLOW_OPEN_REGISTRATION: bool = False
+    INVITE_CODE: str = ""
+
+    # Failed logins allowed per client IP within the window before it is
+    # blocked (HTTP 429) until the oldest failure ages out.
+    LOGIN_MAX_FAILURES: int = 10
+    LOGIN_WINDOW_S: int = 15 * 60
+
     # Model paths
     MODEL_PATH: str = str(BASE_DIR / "model" / "xgb_IDS_model.json")
     ENCODER_PATH: str = str(BASE_DIR / "model" / "label_encoder.pkl")

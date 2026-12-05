@@ -23,6 +23,7 @@ class User(Base):
     hashed_password = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
     is_active = Column(Boolean, default=True)
+    is_admin = Column(Boolean, nullable=False, default=False, server_default="0")
 
 
 class FlowLog(Base):
@@ -103,18 +104,37 @@ def _delete_oldest(db, model, n: int, *criteria) -> int:
 def init_db():
     Base.metadata.create_all(bind=engine)
     _add_missing_columns()
+    _ensure_admin()
 
 
 def _add_missing_columns():
     """create_all() never alters existing tables, so add columns introduced
     after a database was first created (SQLite ADD COLUMN is cheap)."""
-    added = {"flow_logs": {"is_suspicious": "BOOLEAN NOT NULL DEFAULT 0"}}
+    added = {
+        "flow_logs": {"is_suspicious": "BOOLEAN NOT NULL DEFAULT 0"},
+        "users": {"is_admin": "BOOLEAN NOT NULL DEFAULT 0"},
+    }
     with engine.begin() as conn:
         for table, columns in added.items():
             existing = {row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")}
             for name, ddl in columns.items():
                 if name not in existing:
                     conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+
+
+def _ensure_admin():
+    """Databases created before the admin role existed have no admin; make
+    the oldest account the admin so someone can still control capture."""
+    db = SessionLocal()
+    try:
+        if db.query(User).filter(User.is_admin == True).first() is None:  # noqa: E712
+            oldest = db.query(User).order_by(User.id).first()
+            if oldest is not None:
+                oldest.is_admin = True
+                db.commit()
+                logger.warning("No admin account found; promoted %s to admin", oldest.email)
+    finally:
+        db.close()
 
 
 def get_db():

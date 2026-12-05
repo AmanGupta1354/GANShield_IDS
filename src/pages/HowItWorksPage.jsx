@@ -19,7 +19,7 @@ const STEPS = [
   },
   {
     title: "Classify with XGBoost",
-    body: "The 78 numbers go to an XGBoost model trained on CSE-CIC-IDS2018. It returns one of 15 labels, benign or one of 14 attacks, and the probability of that label, shown as confidence. That dataset came from a different network, so when the model calls something an attack with less than 60% confidence, it is shown as \"Suspicious\" with its best guess in brackets instead of a definite label.",
+    body: "The 78 numbers go to an XGBoost model trained on CSE-CIC-IDS2018. It returns one of 15 labels, benign or one of 14 attacks, and the probability of that label, shown as confidence. That dataset came from a different network, so when the model calls something an attack with low confidence (below 60% by default, set by SUSPICIOUS_CONFIDENCE), it is shown as \"Suspicious\" with its best guess in brackets instead of a definite label.",
     detail: "Backend/predictor.py, Backend/model/",
   },
   {

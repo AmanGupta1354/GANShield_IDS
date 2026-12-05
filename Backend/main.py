@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 import json
 import logging
 import time
@@ -26,7 +27,8 @@ from models import (
 from geo import lookup_ip, lookup_ips
 from auth import (
     hash_password, authenticate_user, create_access_token,
-    get_current_user, get_user_by_email, user_from_token,
+    get_current_admin, get_current_user, get_user_by_email, login_limiter,
+    user_from_token,
 )
 from predictor import predictor
 from pipeline import pipeline
@@ -218,14 +220,31 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 
 # ── Auth Routes ────────────────────────────────────────────────────────────────
 
+def _check_registration_allowed(db: Session, invite_code: Optional[str]) -> bool:
+    """Return True if this sign-up is the first account (which becomes the
+    admin). Otherwise raise 403 unless open registration is on or the invite
+    code matches."""
+    if db.query(User.id).first() is None:
+        return True
+    if settings.ALLOW_OPEN_REGISTRATION:
+        return False
+    if not settings.INVITE_CODE:
+        raise HTTPException(status_code=403, detail="Sign-up is closed on this server. Ask an admin for an account.")
+    if not invite_code or not hmac.compare_digest(invite_code.encode(), settings.INVITE_CODE.encode()):
+        raise HTTPException(status_code=403, detail="That invite code isn't valid.")
+    return False
+
+
 @app.post("/auth/register", response_model=Token)
 def register(user_data: UserCreate, db: Session = Depends(get_db)):
+    is_first = _check_registration_allowed(db, user_data.invite_code)
     if get_user_by_email(db, user_data.email):
         raise HTTPException(status_code=400, detail="Email already registered")
     user = User(
         name=user_data.name,
         email=user_data.email,
         hashed_password=hash_password(user_data.password),
+        is_admin=is_first,
     )
     db.add(user)
     db.commit()
@@ -235,23 +254,38 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
 
 @app.post("/auth/login", response_model=Token)
 def login(
+    request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
+    client_key = request.client.host if request.client else "unknown"
+    retry_after = login_limiter.retry_after(client_key)
+    if retry_after:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed sign-in attempts. Try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
     user = authenticate_user(db, form_data.username, form_data.password)
     if not user:
+        login_limiter.record_failure(client_key)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    login_limiter.reset(client_key)
     token = create_access_token({"sub": user.email})
     return {"access_token": token, "token_type": "bearer"}
 
 
 @app.get("/auth/me")
 def get_me(current_user: User = Depends(get_current_user)):
-    return {"email": current_user.email, "name": current_user.name}
+    return {
+        "email": current_user.email,
+        "name": current_user.name,
+        "is_admin": bool(current_user.is_admin),
+    }
 
 
 # ── Prediction Routes ──────────────────────────────────────────────────────────
@@ -273,7 +307,7 @@ def _payload_to_dict(p: LivePredictionPayload) -> dict:
 @app.post("/predict/live")
 async def predict_live(
     payload: LivePredictionPayload,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     if not predictor.is_ready:
         raise HTTPException(status_code=503, detail="ML model not loaded")
@@ -288,7 +322,7 @@ async def predict_live(
 @app.post("/predict/live/batch")
 async def predict_live_batch(
     payloads: List[LivePredictionPayload] = Body(max_length=MAX_BATCH_FLOWS),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     if not predictor.is_ready:
         raise HTTPException(status_code=503, detail="ML model not loaded")
@@ -455,7 +489,7 @@ def get_logs(
 
 @app.delete("/logs/benign")
 def delete_benign_logs(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
     deleted_count = db.query(FlowLog).filter(FlowLog.is_attack == False).delete()
@@ -483,7 +517,7 @@ def geo_lookup_batch(
 @app.post("/capture/start")
 def start_capture(
     interface: Optional[str] = None,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     packet_capture.interface = interface or settings.CAPTURE_INTERFACE
     packet_capture.bpf_filter = settings.CAPTURE_BPF_FILTER
@@ -501,7 +535,7 @@ def start_capture(
 
 
 @app.post("/capture/stop")
-def stop_capture(current_user: User = Depends(get_current_user)):
+def stop_capture(current_user: User = Depends(get_current_admin)):
     packet_capture.stop()
     pcap_watcher_service.stop()
     return {"status": "stopped"}
@@ -510,7 +544,7 @@ def stop_capture(current_user: User = Depends(get_current_user)):
 @app.put("/capture/ports")
 def set_monitored_ports(
     body: MonitoredPortsRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     """Change which TCP ports are captured, without restarting the server.
     Only while capture is stopped; the new filter applies on the next start.

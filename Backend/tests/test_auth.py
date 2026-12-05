@@ -25,7 +25,7 @@ def test_me_with_valid_token(client):
     _register(client)
     resp = _me(client, _login(client).json()["access_token"])
     assert resp.status_code == 200
-    assert resp.json() == {"email": EMAIL, "name": "Edge"}
+    assert resp.json() == {"email": EMAIL, "name": "Edge", "is_admin": False}
 
 
 def test_wrong_password_and_unknown_email_rejected(client):
