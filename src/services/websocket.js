@@ -1,4 +1,6 @@
 const WS_URL = import.meta.env.VITE_WS_URL || "ws://localhost:8000/ws/live";
+// Server closes with this code when the auth message is missing or invalid.
+const WS_POLICY_VIOLATION = 1008;
 
 export class IDSWebSocket {
   constructor() {
@@ -17,19 +19,30 @@ export class IDSWebSocket {
   }
 
   _connect(onMessage, onStatusChange) {
+    const token = localStorage.getItem("ganshield_token");
+    if (!token) {
+      onStatusChange?.("unauthorized");
+      return;
+    }
     try {
       this.ws = new WebSocket(WS_URL);
 
+      // Authenticate with the first message rather than the URL, so the
+      // token never lands in server access logs.
       this.ws.onopen = () => {
-        console.log("🔌 WebSocket connected");
-        this.reconnectAttempts = 0;
-        onStatusChange?.("connected");
-        this._startPing();
+        this.ws.send(JSON.stringify({ type: "auth", token }));
       };
 
       this.ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
+          if (data.type === "auth_ok") {
+            console.log("🔌 WebSocket connected");
+            this.reconnectAttempts = 0;
+            onStatusChange?.("connected");
+            this._startPing();
+            return;
+          }
           if (data.type === "pong") return;
           onMessage?.(data);
         } catch (e) {
@@ -37,8 +50,13 @@ export class IDSWebSocket {
         }
       };
 
-      this.ws.onclose = () => {
+      this.ws.onclose = (event) => {
         this._stopPing();
+        if (event.code === WS_POLICY_VIOLATION) {
+          // Retrying with the same rejected token is pointless.
+          onStatusChange?.("unauthorized");
+          return;
+        }
         onStatusChange?.("disconnected");
         if (this.shouldReconnect && this.reconnectAttempts < this.maxReconnectAttempts) {
           this.reconnectAttempts++;
