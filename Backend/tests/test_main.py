@@ -28,8 +28,19 @@ def test_register_duplicate_email_rejected(client):
     assert resp.status_code == 400
 
 
-def test_predict_live_requires_no_auth_and_persists(client, zero_features):
+def test_predict_live_requires_auth(client, zero_features):
     resp = client.post("/predict/live", json={"features": zero_features, "src_ip": "9.9.9.9"})
+    assert resp.status_code == 401
+    resp = client.post("/predict/live/batch", json=[{"features": zero_features}])
+    assert resp.status_code == 401
+
+
+def test_predict_live_persists_with_auth(client, auth_headers, zero_features):
+    resp = client.post(
+        "/predict/live",
+        json={"features": zero_features, "src_ip": "9.9.9.9"},
+        headers=auth_headers,
+    )
     assert resp.status_code == 200
     body = resp.json()
     assert body["processed"] == 1
@@ -41,7 +52,11 @@ def test_stats_requires_auth(client):
 
 
 def test_stats_after_prediction(client, auth_headers, zero_features):
-    client.post("/predict/live", json={"features": zero_features, "src_ip": "9.9.9.8"})
+    client.post(
+        "/predict/live",
+        json={"features": zero_features, "src_ip": "9.9.9.8"},
+        headers=auth_headers,
+    )
     resp = client.get("/stats", headers=auth_headers)
     assert resp.status_code == 200
     body = resp.json()

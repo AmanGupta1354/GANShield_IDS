@@ -345,8 +345,8 @@ python train.py         # Retrain from scratch (if needed)
 | `POST` | `/auth/register` | ❌ | Register new user |
 | `POST` | `/auth/login` | ❌ | Login, returns JWT |
 | `GET` | `/auth/me` | ✅ | Current user info |
-| `POST` | `/predict/live` | ❌ | Predict single flow (called in-process by pipeline/pcap_watcher) |
-| `POST` | `/predict/live/batch` | ❌ | Predict a batch of flows |
+| `POST` | `/predict/live` | ✅ | Ingest one flow: predict, store, broadcast (live capture ingests in-process instead) |
+| `POST` | `/predict/live/batch` | ✅ | Ingest a batch of flows |
 | `POST` | `/predict/single` | ✅ | Manual single prediction |
 | `POST` | `/predict/batch` | ✅ | Batch prediction |
 | `GET` | `/stats` | ✅ | Dashboard stats + top attacks (SQL-aggregated) |

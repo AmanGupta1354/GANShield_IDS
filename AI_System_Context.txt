@@ -34,7 +34,7 @@ This stays at the network-flow level deliberately: flow statistics (packet sizes
    - Calls `predictor.predict_batch()` (unchanged ML model).
    - Persists results as `FlowLog` rows via a fresh SQLAlchemy session (thread-safe — called from background capture threads).
    - Broadcasts each prediction over WebSocket by scheduling the coroutine onto the FastAPI event loop via `asyncio.run_coroutine_threadsafe` (the loop reference is bound once at startup in `main.py`'s lifespan).
-   - Both `/predict/live` and `/predict/live/batch` HTTP endpoints now delegate to this same pipeline function, so there is exactly one code path from "flow features" to "predicted + persisted + broadcast."
+   - Both `/predict/live` and `/predict/live/batch` HTTP endpoints now delegate to this same pipeline function, so there is exactly one code path from "flow features" to "predicted + persisted + broadcast." Both require a JWT (live capture does not use them; it calls the pipeline in-process).
 
 4. **Backfill CLI (`Backend/watcher.py`)** — repurposed, NOT required to run the live system.
    - Used to be a second, separately-run process with its own watchdog loop that POSTed to `/predict/live` over HTTP. That's gone.

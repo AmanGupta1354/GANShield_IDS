@@ -234,8 +234,14 @@ def _payload_to_dict(p: LivePredictionPayload) -> dict:
     }
 
 
+# Live capture ingests in-process via pipeline.ingest_rows(); these HTTP
+# routes are only for manual/external ingestion, so they require a login —
+# otherwise anyone who can reach the API could poison the flow log.
 @app.post("/predict/live")
-async def predict_live(payload: LivePredictionPayload):
+async def predict_live(
+    payload: LivePredictionPayload,
+    current_user: User = Depends(get_current_user),
+):
     if not predictor.is_ready:
         raise HTTPException(status_code=503, detail="ML model not loaded")
     result = await asyncio.to_thread(
@@ -247,7 +253,10 @@ async def predict_live(payload: LivePredictionPayload):
 
 
 @app.post("/predict/live/batch")
-async def predict_live_batch(payloads: List[LivePredictionPayload]):
+async def predict_live_batch(
+    payloads: List[LivePredictionPayload],
+    current_user: User = Depends(get_current_user),
+):
     if not predictor.is_ready:
         raise HTTPException(status_code=503, detail="ML model not loaded")
     if not payloads:
