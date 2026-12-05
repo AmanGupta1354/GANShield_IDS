@@ -12,6 +12,7 @@ _tmp_db_fd, _tmp_db_path = tempfile.mkstemp(suffix=".db")
 os.close(_tmp_db_fd)
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp_db_path}"
 os.environ["DEBUG"] = "false"
+os.environ["SECRET_KEY"] = "test-only-secret-key-not-the-default"
 
 import pytest  # noqa: E402
 

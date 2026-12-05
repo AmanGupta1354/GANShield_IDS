@@ -269,6 +269,10 @@ pip install -r requirements.txt
 # MONITORED_PORTS=[8000]. Add to Backend/.env or set as an env var:
 echo "MONITORED_PORTS=[8000]" >> .env
 
+# Outside local development, copy .env.example to .env and set a real
+# SECRET_KEY. With DEBUG=false the server refuses to start on the built-in
+# development key (DEBUG defaults to true for local runs).
+
 # Start FastAPI server — this is the ONLY process you need to run.
 # The old separate `python watcher.py` step is gone: pcap_watcher now
 # calls the prediction pipeline directly, in-process.

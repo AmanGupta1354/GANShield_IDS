@@ -62,4 +62,16 @@ class Settings(BaseSettings):
         return " or ".join(f"tcp port {p}" for p in ports)
 
 
+def check_secret_key(cfg: "Settings") -> None:
+    """Refuse to run with the public default JWT key unless DEBUG is on —
+    anyone with the repo could otherwise forge a login token."""
+    if cfg.SECRET_KEY == DEFAULT_SECRET_KEY and not cfg.DEBUG:
+        raise RuntimeError(
+            "SECRET_KEY is the built-in development key and DEBUG is false. "
+            "Set a real SECRET_KEY in Backend/.env (for example the output of "
+            "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"`), "
+            "or set DEBUG=true for local development."
+        )
+
+
 settings = Settings()

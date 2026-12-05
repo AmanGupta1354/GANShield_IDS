@@ -13,7 +13,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from config import settings, DEFAULT_SECRET_KEY
+from config import settings, DEFAULT_SECRET_KEY, check_secret_key
 from database import (
     init_db, get_db, SessionLocal, FlowLog, RequestLog, User, trim_request_logs,
 )
@@ -67,6 +67,7 @@ manager = ConnectionManager()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    check_secret_key(settings)
     init_db()
     logger.info("✅ Database initialized")
     if predictor.is_ready:
@@ -83,8 +84,9 @@ async def lifespan(app: FastAPI):
     )
     if settings.SECRET_KEY == DEFAULT_SECRET_KEY:
         logger.warning(
-            "⚠️  Using the built-in development SECRET_KEY. Set SECRET_KEY in "
-            "Backend/.env before exposing this server beyond localhost."
+            "⚠️  Using the built-in development SECRET_KEY (allowed because "
+            "DEBUG=true). Set SECRET_KEY in Backend/.env and DEBUG=false "
+            "before exposing this server beyond localhost."
         )
     yield
     packet_capture.stop()
