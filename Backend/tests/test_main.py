@@ -108,3 +108,14 @@ def test_cors_allows_configured_origin_only(client):
     assert ok.headers.get("access-control-allow-origin") == "http://localhost:5173"
     bad = client.get("/health", headers={"Origin": "http://evil.example"})
     assert "access-control-allow-origin" not in bad.headers
+
+
+def test_logs_after_id_returns_only_newer_rows(client, auth_headers, zero_features):
+    for ip in ("7.7.7.1", "7.7.7.2"):
+        client.post("/predict/live", json={"features": zero_features, "src_ip": ip},
+                    headers=auth_headers)
+    newest = client.get("/logs?limit=2", headers=auth_headers).json()
+    assert newest[0]["id"] > newest[1]["id"]
+    after = client.get(f"/logs?after_id={newest[1]['id']}", headers=auth_headers).json()
+    assert [r["id"] for r in after] == [newest[0]["id"]]
+    assert client.get(f"/logs?after_id={newest[0]['id']}", headers=auth_headers).json() == []

@@ -417,17 +417,26 @@ def get_request_logs(
     ]
 
 
+MAX_LOGS_PAGE = 5000
+
+
 @app.get("/logs")
 def get_logs(
     limit: int = 100,
     attack_only: bool = False,
+    after_id: int = 0,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Newest flows first. after_id returns only rows newer than that id, so
+    the dashboard can poll incrementally instead of re-reading everything."""
+    limit = max(1, min(limit, MAX_LOGS_PAGE))
     q = db.query(FlowLog)
     if attack_only:
         q = q.filter(FlowLog.is_attack == True)  # noqa: E712
-    logs = q.order_by(FlowLog.timestamp.desc()).limit(limit).all()
+    if after_id > 0:
+        q = q.filter(FlowLog.id > after_id)
+    logs = q.order_by(FlowLog.id.desc()).limit(limit).all()
     return [
         {
             "id": l.id,

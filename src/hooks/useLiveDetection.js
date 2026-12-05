@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useWebSocket } from "./useWebSocket";
 import { fetchStats, fetchLogs, startCapture, stopCapture, getCaptureStatus } from "../services/api";
+import { mergeLogs, newestId } from "../lib/logs.js";
 
 const MAX_LIVE_EVENTS = 200;
+const MAX_LOG_ROWS = 5000;
 
 export function useLiveDetection() {
   const { status: wsStatus, latestEvent } = useWebSocket();
@@ -16,16 +18,23 @@ export function useLiveDetection() {
 
   // Polling for stats
   const statsInterval = useRef(null);
+  // Newest flow id already loaded; polls fetch only rows after it.
+  const lastLogId = useRef(0);
 
-  const loadStats = useCallback(async () => {
+  const loadStats = useCallback(async ({ full = false } = {}) => {
     try {
+      const afterId = full ? 0 : lastLogId.current;
       const [s, l, c] = await Promise.all([
         fetchStats(),
-        fetchLogs(5000),
+        fetchLogs(MAX_LOG_ROWS, false, afterId),
         getCaptureStatus(),
       ]);
       setStats(s);
-      setLogs(l);
+      setLogs((prev) => {
+        const next = afterId ? mergeLogs(prev, l, MAX_LOG_ROWS) : l;
+        lastLogId.current = newestId(next);
+        return next;
+      });
       setCaptureStatus(c);
       setError(null);
     } catch (e) {
@@ -35,11 +44,15 @@ export function useLiveDetection() {
     }
   }, []);
 
+  // Full reload: initial load and explicit refresh (e.g. after clearing
+  // benign rows, which incremental polling would never notice).
+  const reload = useCallback(() => loadStats({ full: true }), [loadStats]);
+
   useEffect(() => {
-    loadStats();
-    statsInterval.current = setInterval(loadStats, 10000); // refresh every 10s
+    reload();
+    statsInterval.current = setInterval(() => loadStats(), 10000); // incremental every 10s
     return () => clearInterval(statsInterval.current);
-  }, [loadStats]);
+  }, [loadStats, reload]);
 
   // Buffer events to prevent rapid re-renders during high-speed capture
   const eventBuffer = useRef([]);
@@ -115,6 +128,6 @@ export function useLiveDetection() {
     startCapture: handleStartCapture,
     stopCapture: handleStopCapture,
     clearLiveEvents,
-    refresh: loadStats,
+    refresh: reload,
   };
 }
