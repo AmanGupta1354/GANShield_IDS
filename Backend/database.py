@@ -55,45 +55,39 @@ class RequestLog(Base):
 
 
 def trim_request_logs(db, max_rows: int) -> int:
-    """Delete the oldest request_logs rows beyond max_rows. Returns rows deleted."""
+    """Keep request_logs at or below max_rows. Successful requests
+    (status < 400) go first so failed logins and other errors — the rows
+    that matter forensically — are kept longest. Returns rows deleted."""
     if max_rows <= 0:
         return 0
-    cutoff = (
-        db.query(RequestLog.id)
-        .order_by(RequestLog.id.desc())
-        .offset(max_rows)
-        .limit(1)
-        .scalar()
-    )
-    if cutoff is None:
+    excess = db.query(RequestLog.id).count() - max_rows
+    if excess <= 0:
         return 0
-    deleted = db.query(RequestLog).filter(RequestLog.id <= cutoff).delete(synchronize_session=False)
+    deleted = _delete_oldest(db, RequestLog, excess, RequestLog.status_code < 400)
+    if deleted < excess:
+        deleted += _delete_oldest(db, RequestLog, excess - deleted)
     db.commit()
     return deleted
 
 
 def trim_flow_logs(db, max_rows: int) -> int:
-    """Keep flow_logs at or below max_rows: drop the oldest benign rows
-    first, then the oldest rows of any kind. Returns rows deleted."""
+    """Keep benign flow_logs rows within max_rows, oldest first. Attack rows
+    are never trimmed here, so a flood of (possibly fake) flows cannot evict
+    real attack history; clear them deliberately if needed. Returns rows
+    deleted."""
     if max_rows <= 0:
         return 0
-    excess = (db.query(FlowLog.id).count()) - max_rows
+    excess = db.query(FlowLog.id).count() - max_rows
     if excess <= 0:
         return 0
-    deleted = 0
-    benign_ids = (
-        db.query(FlowLog.id)
-        .filter(FlowLog.is_attack == False)  # noqa: E712
-        .order_by(FlowLog.id)
-        .limit(excess)
-        .subquery()
-    )
-    deleted += db.query(FlowLog).filter(FlowLog.id.in_(benign_ids.select())).delete(synchronize_session=False)
-    if deleted < excess:
-        oldest_ids = db.query(FlowLog.id).order_by(FlowLog.id).limit(excess - deleted).subquery()
-        deleted += db.query(FlowLog).filter(FlowLog.id.in_(oldest_ids.select())).delete(synchronize_session=False)
+    deleted = _delete_oldest(db, FlowLog, excess, FlowLog.is_attack == False)  # noqa: E712
     db.commit()
     return deleted
+
+
+def _delete_oldest(db, model, n: int, *criteria) -> int:
+    ids = db.query(model.id).filter(*criteria).order_by(model.id).limit(n).subquery()
+    return db.query(model).filter(model.id.in_(ids.select())).delete(synchronize_session=False)
 
 
 def init_db():

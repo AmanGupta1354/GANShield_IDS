@@ -251,6 +251,9 @@ def _payload_to_dict(p: LivePredictionPayload) -> dict:
 # Live capture ingests in-process via pipeline.ingest_rows(); these HTTP
 # routes are only for manual/external ingestion, so they require a login —
 # otherwise anyone who can reach the API could poison the flow log.
+MAX_LIVE_BATCH = 1000
+
+
 @app.post("/predict/live")
 async def predict_live(
     payload: LivePredictionPayload,
@@ -275,6 +278,10 @@ async def predict_live_batch(
         raise HTTPException(status_code=503, detail="ML model not loaded")
     if not payloads:
         return {"status": "empty", "processed": 0}
+    if len(payloads) > MAX_LIVE_BATCH:
+        raise HTTPException(
+            status_code=413, detail=f"At most {MAX_LIVE_BATCH} flows per batch"
+        )
     # Run off the event loop: predictor.predict_batch + DB writes are
     # blocking (CPU/IO) and would otherwise stall every other request.
     result = await asyncio.to_thread(

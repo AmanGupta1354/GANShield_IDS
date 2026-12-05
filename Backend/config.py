@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     REQUEST_LOG_MAX_ROWS: int = 5000
 
     # Retention cap for classified flows. When exceeded, the oldest benign
-    # rows are dropped first so attack history survives longest. 0 disables.
+    # rows are dropped; attack rows are never auto-deleted. 0 disables.
     FLOW_LOG_MAX_ROWS: int = 100000
 
     # Database

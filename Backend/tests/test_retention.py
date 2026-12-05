@@ -54,13 +54,32 @@ def test_trim_flow_logs_drops_benign_first(db_session):
     assert remaining == ["DoS attacks-Hulk", "Bot", "Benign"]
 
 
-def test_trim_flow_logs_falls_back_to_oldest_attacks(db_session):
+def test_trim_flow_logs_never_deletes_attacks(db_session):
     db_session.query(FlowLog).delete()
     db_session.commit()
     _add_flows(db_session, ["Bot", "Benign", "SSH-Bruteforce", "DoS attacks-Hulk"])
 
     deleted = trim_flow_logs(db_session, 2)
 
-    assert deleted == 2
+    assert deleted == 1
     remaining = [f.label for f in db_session.query(FlowLog).order_by(FlowLog.id)]
-    assert remaining == ["SSH-Bruteforce", "DoS attacks-Hulk"]
+    assert remaining == ["Bot", "SSH-Bruteforce", "DoS attacks-Hulk"]
+
+
+def test_trim_request_logs_keeps_errors_longest(db_session):
+    db_session.query(RequestLog).delete()
+    db_session.commit()
+    for i, code in enumerate([401, 200, 200, 500, 200]):
+        db_session.add(RequestLog(
+            timestamp=datetime.now(timezone.utc), method="POST", path=f"/r/{i}",
+            status_code=code, duration_ms=1.0,
+        ))
+    db_session.commit()
+
+    assert trim_request_logs(db_session, 3) == 2
+    codes = [r.status_code for r in db_session.query(RequestLog).order_by(RequestLog.id)]
+    assert codes == [401, 500, 200]
+    # Once only errors remain, the oldest of them go.
+    assert trim_request_logs(db_session, 1) == 2
+    codes = [r.status_code for r in db_session.query(RequestLog).order_by(RequestLog.id)]
+    assert codes == [500]

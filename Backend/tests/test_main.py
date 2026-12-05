@@ -79,3 +79,10 @@ def test_requests_log_records_http_traffic(client, auth_headers):
     assert "/capture/status" in paths or "/auth/register" in paths
     # /health is intentionally excluded from request logging (noisy polling path)
     assert "/health" not in paths
+
+
+def test_predict_live_batch_rejects_oversized_batch(client, auth_headers, zero_features):
+    from main import MAX_LIVE_BATCH
+    body = [{"features": zero_features}] * (MAX_LIVE_BATCH + 1)
+    resp = client.post("/predict/live/batch", json=body, headers=auth_headers)
+    assert resp.status_code == 413
