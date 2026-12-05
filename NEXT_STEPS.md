@@ -11,17 +11,16 @@ Status as of this handoff: UI redesigned, core bugs fixed. On the
 `ml/check_model.py`, `test_geo.py`, frontend unit tests and CI. 53 backend
 tests and 16 frontend tests pass. Items marked **✅ Done** below are complete.
 
-> **New finding: the model/encoder mismatch (do this next).** The bundled
-> `xgb_IDS_model.json` was trained with **15 classes**, but `label_encoder.pkl`
-> names only **12**. Classes 12–14 have substantial trees (class 12 is the
-> second-largest) and are predicted on real-looking inputs. Before this branch,
-> any such prediction raised inside `inverse_transform` and dropped the whole
-> capture batch. It is now served as `Unknown (class N)` (an attack verdict),
-> but that only stops the crash. CSE-CIC-IDS2018 has 15 labels (it includes
-> Brute Force -Web/-XSS, DDOS attack-HOIC and DDOS attack-LOIC-UDP and no
-> SFTP-BruteForce), so **indices 2–11 may be mislabelled too**. Find the encoder
-> that was saved with the model, or retrain (1.1). `python ml/check_model.py`
-> shows the mapping and fails until the counts match.
+> **Fixed: the model/encoder mismatch.** The bundled model has 15 output
+> classes, but the shipped `label_encoder.pkl` named only 12 (including
+> SFTP-BruteForce, which isn't a CSE-CIC-IDS2018 label), so most attack
+> verdicts were mislabelled; classes 12–14 used to crash whole batches.
+> `ml/rebuild_encoder.py` rebuilt the encoder from the 15 CSE-CIC-IDS2018
+> labels in `LabelEncoder` order, after checking the order against the model
+> itself: a port-22 change boosts class 14 (SSH-Bruteforce), port 21 boosts
+> 9/11 (SlowHTTPTest/FTP-BruteForce, identical in that dataset), and UDP
+> boosts class 5 (LOIC-UDP). CI re-runs these checks. Confirm with real
+> metrics once the dataset is available (`ml/test.py --model Backend/model/...`).
 
 ---
 
