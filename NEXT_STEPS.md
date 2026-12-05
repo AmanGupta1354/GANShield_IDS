@@ -270,7 +270,10 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
 - **How to start:** paginate the flow log, or cap/scroll it server-side; pairs
   well with the retention work in 0.2.
 
-### 4.4 Geolocation provider
+### 4.4 Geolocation provider — ✅ Done
+- **Done:** `GEO_PROVIDER` = `ip-api` (default) | `maxmind` (local GeoLite2
+  `.mmdb` at `GEOIP_DB_PATH`, `pip install geoip2`) | `none`. Get the free
+  GeoLite2-City database from maxmind.com (free account).
 - **What:** `geo.py` uses the free `ip-api.com` over HTTP (rate-limited, no
   key). Fine for a demo, not for volume.
 - **How to start:** make the provider configurable; consider a local MaxMind

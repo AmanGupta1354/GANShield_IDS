@@ -86,3 +86,64 @@ def test_lookup_ips_dedupes_and_caps(monkeypatch):
     ips = ["10.0.0.1", "10.0.0.1", "", "10.0.0.2", "10.0.0.3", "10.0.0.4"]
     result = geo.lookup_ips(ips, limit=3)
     assert list(result) == ["10.0.0.1", "10.0.0.2", "10.0.0.3"]
+
+
+# ── Provider selection ─────────────────────────────────────────────────────────
+
+import sys  # noqa: E402
+import types  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+
+def _fake_geoip2(monkeypatch, opened):
+    record = SimpleNamespace(
+        city=SimpleNamespace(name="Sydney"),
+        country=SimpleNamespace(name="Australia", iso_code="AU"),
+        subdivisions=SimpleNamespace(most_specific=SimpleNamespace(name="New South Wales")),
+        location=SimpleNamespace(latitude=-33.9, longitude=151.2),
+    )
+
+    class Reader:
+        def __init__(self, path):
+            opened.append(path)
+
+        def city(self, ip):
+            return record
+
+    database = types.ModuleType("geoip2.database")
+    database.Reader = Reader
+    package = types.ModuleType("geoip2")
+    package.database = database
+    monkeypatch.setitem(sys.modules, "geoip2", package)
+    monkeypatch.setitem(sys.modules, "geoip2.database", database)
+    monkeypatch.setattr(geo, "_maxmind_reader", None)
+
+
+def test_provider_none_never_calls_network(monkeypatch):
+    monkeypatch.setattr(geo.settings, "GEO_PROVIDER", "none")
+    monkeypatch.setattr(geo.requests, "get", _fail_if_called)
+    assert geo.lookup_ip("8.8.8.8")["label"] == "Unknown"
+
+
+def test_maxmind_provider_reads_local_database(monkeypatch):
+    opened = []
+    _fake_geoip2(monkeypatch, opened)
+    monkeypatch.setattr(geo.settings, "GEO_PROVIDER", "maxmind")
+    monkeypatch.setattr(geo.settings, "GEOIP_DB_PATH", "/data/GeoLite2-City.mmdb")
+    monkeypatch.setattr(geo.requests, "get", _fail_if_called)
+
+    result = geo.lookup_ip("1.1.1.1")
+    geo.lookup_ip.cache_clear()
+    geo.lookup_ip("1.0.0.1")
+
+    assert result["label"] == "Sydney, Australia"
+    assert result["country_code"] == "AU" and result["region"] == "New South Wales"
+    assert (result["lat"], result["lon"]) == (-33.9, 151.2)
+    assert opened == ["/data/GeoLite2-City.mmdb"]  # reader opened once, then reused
+
+
+def test_maxmind_without_db_path_falls_back_to_unknown(monkeypatch):
+    _fake_geoip2(monkeypatch, [])
+    monkeypatch.setattr(geo.settings, "GEO_PROVIDER", "maxmind")
+    monkeypatch.setattr(geo.settings, "GEOIP_DB_PATH", "")
+    assert geo.lookup_ip("1.1.1.1")["label"] == "Unknown"

@@ -398,6 +398,10 @@ volume). The frontend's API URL is baked in at build time: change the
 `VITE_API_URL` / `VITE_WS_URL` build args in `docker-compose.yml` and add the
 frontend's origin to `CORS_ORIGINS` when deploying elsewhere.
 
+**Geolocation:** the map uses ip-api.com by default. For offline,
+rate-limit-free lookups set `GEO_PROVIDER=maxmind` and `GEOIP_DB_PATH` to a
+GeoLite2-City `.mmdb` (and `pip install geoip2`), or `GEO_PROVIDER=none`.
+
 **Live capture caveat:** containers can't see host traffic by default, so
 this setup serves the dashboard, API and model but cannot capture. On a Linux
 host, add `-f docker-compose.capture.yml` (host networking + `NET_RAW`) and pick
