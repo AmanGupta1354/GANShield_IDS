@@ -1,7 +1,7 @@
 /** Backend timestamps are UTC but may lack a zone suffix. Returns ms or null. */
 export function parseTs(ts) {
   if (!ts) return null;
-  const str = ts.endsWith("Z") || ts.includes("+") ? ts : `${ts}Z`;
+  const str = /(Z|[+-]\d{2}:?\d{2})$/i.test(ts) ? ts : `${ts}Z`;
   const t = new Date(str).getTime();
   return Number.isNaN(t) ? null : t;
 }
