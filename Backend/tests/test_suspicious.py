@@ -36,7 +36,7 @@ def test_suspicious_flows_keep_their_class_in_stats(client, auth_headers, db_ses
     db_session.query(FlowLog).delete()
     db_session.commit()
     monkeypatch.setattr(settings, "SUSPICIOUS_CONFIDENCE", 0.6)
-    sure, unsure = np.zeros(15), np.zeros(15)
+    sure, unsure = np.zeros(15), np.zeros(15)  # model has 15 classes
     sure[1], unsure[1] = 0.95, 0.4
     monkeypatch.setattr(predictor.model, "predict", lambda x: np.array([1, 1]))
     monkeypatch.setattr(predictor.model, "predict_proba", lambda x: np.array([sure, unsure]))

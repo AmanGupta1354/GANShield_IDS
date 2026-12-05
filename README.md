@@ -134,7 +134,7 @@ GANShield-IDS/
 │   ├── requirements.txt
 │   └── model/
 │       ├── xgb_IDS_model.json       # Trained XGBoost model
-│       └── label_encoder.pkl        # LabelEncoder (12 classes)
+│       └── label_encoder.pkl        # LabelEncoder (15 classes, see ml/rebuild_encoder.py)
 ├── ml/
 │   ├── train.py                     # Model training script
 │   ├── test.py                      # Model evaluation script
@@ -204,6 +204,10 @@ it is not required for the live pipeline.
 |---|---|
 | Benign | Normal traffic |
 | Bot | Botnet activity |
+| Brute Force -Web | Web login brute force |
+| Brute Force -XSS | Cross-site scripting attempts |
+| DDOS attack-HOIC | HOIC HTTP flood |
+| DDOS attack-LOIC-UDP | LOIC UDP flood |
 | DDoS attacks-LOIC-HTTP | HTTP flood attack |
 | DoS attacks-GoldenEye | GoldenEye DoS |
 | DoS attacks-Hulk | Hulk DoS |
@@ -211,7 +215,6 @@ it is not required for the live pipeline.
 | DoS attacks-Slowloris | Slowloris DoS |
 | FTP-BruteForce | FTP brute force |
 | Infilteration | Network infiltration |
-| SFTP-BruteForce | SFTP brute force |
 | SQL Injection | SQLi attacks |
 | SSH-Bruteforce | SSH brute force |
 

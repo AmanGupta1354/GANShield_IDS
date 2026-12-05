@@ -8,7 +8,7 @@ GANShield-IDS is a full-stack, AI-powered Intrusion Detection System (IDS) that 
 ## 2. Machine Learning Algorithm & Model (UNCHANGED)
 - **Algorithm:** XGBoost Classifier.
 - **Dataset:** Trained on the CICIDS2018 dataset.
-- **Classes:** 12 categories: Benign, Bot, DDoS attacks-LOIC-HTTP, DoS attacks-GoldenEye, DoS attacks-Hulk, DoS attacks-SlowHTTPTest, DoS attacks-Slowloris, FTP-BruteForce, Infilteration, SFTP-BruteForce, SQL Injection, SSH-Bruteforce.
+- **Classes:** 15 CSE-CIC-IDS2018 labels, in model index order: Benign, Bot, Brute Force -Web, Brute Force -XSS, DDOS attack-HOIC, DDOS attack-LOIC-UDP, DDoS attacks-LOIC-HTTP, DoS attacks-GoldenEye, DoS attacks-Hulk, DoS attacks-SlowHTTPTest, DoS attacks-Slowloris, FTP-BruteForce, Infilteration, SQL Injection, SSH-Bruteforce. (The originally bundled encoder named only 12 and was wrong; see ml/rebuild_encoder.py.)
 - **Preprocessing:** `LabelEncoder` decodes numerical predictions back into human-readable attack labels.
 - **Inference Engine:** `Backend/predictor.py` loads the `.json` XGBoost model and `.pkl` label encoder, and exposes `predict()` / `predict_batch()` over a fixed 78-column feature vector (`FEATURE_COLUMNS`). This module was NOT changed when the traffic source changed — only what feeds it changed.
 

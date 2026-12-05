@@ -37,9 +37,6 @@ jobs:
 
   model-check:
     runs-on: ubuntu-latest
-    # Reports the model/encoder class-count mismatch without failing the
-    # build until the matching encoder (or a retrained model) is committed.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -49,6 +46,7 @@ jobs:
           cache-dependency-path: ml/requirements.txt
       - run: pip install -r ml/requirements.txt
       - run: python ml/check_model.py
+      - run: python ml/rebuild_encoder.py --check
 
   frontend:
     runs-on: ubuntu-latest
