@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     FLOW_LOG_MAX_BENIGN_ROWS: int = 100000
     FLOW_LOG_MAX_ATTACK_ROWS: int = 100000
 
+    # Attack verdicts below this confidence are labelled "Suspicious (<class>)"
+    # instead of a hard class: the model was trained on CSE-CIC-IDS2018, not
+    # this network, so low-confidence calls on live traffic are unreliable.
+    # They still count as attacks. 0 disables.
+    SUSPICIOUS_CONFIDENCE: float = 0.6
+
     # Database
     DATABASE_URL: str = f"sqlite:///{BASE_DIR}/ganshield.db"
 
