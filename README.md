@@ -384,6 +384,25 @@ python train.py         # Retrain from scratch (if needed)
 
 ---
 
+## 🐳 Docker
+
+```bash
+SECRET_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(48))") docker compose up --build
+```
+
+Open http://localhost:8080 (API on :8000, SQLite kept in the `ganshield-data`
+volume). The frontend's API URL is baked in at build time: change the
+`VITE_API_URL` / `VITE_WS_URL` build args in `docker-compose.yml` and add the
+frontend's origin to `CORS_ORIGINS` when deploying elsewhere.
+
+**Live capture caveat:** containers can't see host traffic by default, so
+this setup serves the dashboard, API and model but cannot capture. On a Linux
+host, add `-f docker-compose.capture.yml` (host networking + `NET_RAW`) and pick
+the host adapter on the dashboard. Docker Desktop (Windows/macOS) runs
+containers in a VM, so run the backend natively there for capture.
+
+---
+
 ## 🏗️ Production Build
 
 ```bash

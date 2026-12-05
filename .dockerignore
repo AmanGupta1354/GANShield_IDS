@@ -1,0 +1,8 @@
+node_modules/
+dist/
+Backend/
+ml/
+.git/
+.github/
+.claude/
+*.md

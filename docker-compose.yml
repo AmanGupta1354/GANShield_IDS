@@ -1,0 +1,29 @@
+# Run:  SECRET_KEY=<random string> docker compose up --build
+# Then open http://localhost:8080. Live packet capture is not available in
+# this setup; see docker-compose.capture.yml.
+services:
+  backend:
+    build: ./Backend
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY, e.g. python -c "import secrets; print(secrets.token_urlsafe(48))"}
+      CORS_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
+    volumes:
+      - ganshield-data:/data
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      args:
+        VITE_API_URL: http://localhost:8000
+        VITE_WS_URL: ws://localhost:8000/ws/live
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  ganshield-data:

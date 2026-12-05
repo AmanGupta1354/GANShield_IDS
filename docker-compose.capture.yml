@@ -1,0 +1,16 @@
+# Linux hosts only. Gives the backend the host's network stack and raw-socket
+# access so Scapy can capture the host's traffic to port 8000:
+#   SECRET_KEY=... docker compose -f docker-compose.yml -f docker-compose.capture.yml up --build
+# On the dashboard pick the host's real adapter (e.g. eth0), not Loopback.
+# Docker Desktop on Windows/macOS runs containers in a VM, so it can't see
+# the host's traffic; run the backend natively there instead.
+services:
+  backend:
+    network_mode: host
+    ports: !reset []
+    user: root
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    environment:
+      CAPTURE_INTERFACE: eth0
