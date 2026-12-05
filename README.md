@@ -320,7 +320,9 @@ ML pipeline.
 
 Frontend helper tests use Node's built-in runner (`npm test`), and
 `python ml/check_model.py` checks the bundled model against the serving
-contract. CI (`.github/workflows/ci.yml`) runs all of these on every push.
+contract. To retrain or evaluate the model, see `ml/train.py` and
+`ml/test.py` (`pip install -r ml/requirements.txt`); `python -m pytest ml/tests`
+exercises both on synthetic data. CI (`.github/workflows/ci.yml`) runs all of these on every push.
 
 **To validate the new traffic source manually:**
 1. Start the server (`uvicorn main:app --port 8000`) and log in via the dashboard.
