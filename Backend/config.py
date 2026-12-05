@@ -56,6 +56,13 @@ class Settings(BaseSettings):
     # They still count as attacks. 0 disables.
     SUSPICIOUS_CONFIDENCE: float = 0.6
 
+    # IP geolocation for the dashboard map:
+    #   "ip-api"  free ip-api.com over HTTP (rate-limited, sends IPs to a third party)
+    #   "maxmind" local GeoLite2-City .mmdb at GEOIP_DB_PATH (offline; needs `pip install geoip2`)
+    #   "none"    no lookups; public IPs show as "Unknown"
+    GEO_PROVIDER: str = "ip-api"
+    GEOIP_DB_PATH: str = ""
+
     # Browser origins allowed to call the API (add a deployed frontend's
     # origin here, e.g. CORS_ORIGINS=["https://ids.example.org"] in .env).
     CORS_ORIGINS: List[str] = [
