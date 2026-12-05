@@ -2,6 +2,9 @@ from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, D
 from sqlalchemy.orm import declarative_base, sessionmaker
 from datetime import datetime
 from config import settings
+import logging
+
+logger = logging.getLogger(__name__)
 
 engine = create_engine(
     settings.DATABASE_URL,
@@ -80,7 +83,11 @@ def trim_flow_logs(db, max_benign_rows: int, max_attack_rows: int) -> int:
             continue
         excess = db.query(FlowLog.id).filter(FlowLog.is_attack == is_attack).count() - cap
         if excess > 0:
-            deleted += _delete_oldest(db, FlowLog, excess, FlowLog.is_attack == is_attack)
+            n = _delete_oldest(db, FlowLog, excess, FlowLog.is_attack == is_attack)
+            deleted += n
+            if is_attack and n:
+                # Attack captures stay archived in attack_log/; record the eviction.
+                logger.warning("retention: evicted %d oldest attack flow rows (cap %d)", n, cap)
     if deleted:
         db.commit()
     return deleted
