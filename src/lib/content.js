@@ -23,7 +23,7 @@ export const FEATURES = [
     icon: Cpu,
     title: "XGBoost classifier",
     body: "A gradient-boosted model trained on CSE-CIC-IDS2018 labels every flow and reports how sure it is.",
-    spec: "13 classes, 1 benign",
+    spec: "12 classes, 1 benign",
   },
   {
     icon: Radio,
@@ -54,7 +54,7 @@ export const FEATURES = [
 export const PIPELINE = [
   { title: "Capture", body: "Scapy reads packets on the monitored port through Npcap and writes a capture file every 10 seconds." },
   { title: "Rebuild flows", body: "Packets are grouped into client-to-server conversations and 78 statistics are computed for each." },
-  { title: "Classify", body: "XGBoost models label each flow as benign or as one of 12 attack types, with a confidence score." },
+  { title: "Classify", body: "XGBoost models label each flow as benign or as one of 11 attack types, with a confidence score." },
   { title: "Store", body: "Every verdict is saved to SQLite. Captures that contained an attack are archived for evidence." },
   { title: "Stream", body: "Verdicts are pushed to every open dashboard over a WebSocket and appear in charts, map and log." },
 ];
@@ -72,5 +72,4 @@ export const ATTACK_CLASSES = [
   { label: "Brute Force Web", group: "Web", body: "Repeated login attempts against a web application." },
   { label: "Brute Force XSS", group: "Web", body: "Automated cross-site scripting payloads sent to a web app." },
   { label: "Bot", group: "Intrusion", body: "Infected machine talking to its controller." },
-  { label: "Infiltration", group: "Intrusion", body: "Activity from inside the network after a breach." },
 ];

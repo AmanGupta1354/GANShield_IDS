@@ -41,7 +41,7 @@ It watches the network traffic that reaches **this application's own port(s)** (
 
 1. **Captures** raw packets with Scapy (through Npcap on Windows).
 2. **Groups** the packets into network *flows* and computes **78 statistical features** per flow, the same features that CICFlowMeter produces for the CSE-CIC-IDS2018 dataset.
-3. **Classifies** each flow with two **XGBoost** models into one of **13 classes**: Benign, or one of 12 attack types. A primary model (trained with TableGAN-augmented data) decides every verdict; the original model is consulted only for FTP/SSH brute force. Low-confidence attack calls are flagged as *Suspicious*.
+3. **Classifies** each flow with two **XGBoost** models into one of **12 classes**: Benign, or one of 11 attack types. A primary model (trained with TableGAN-augmented data) decides every verdict; the original model is consulted only for FTP/SSH brute force. Low-confidence attack calls are flagged as *Suspicious*.
 4. **Stores** every result in a SQLite database (with retention caps).
 5. **Streams** the results live over an authenticated **WebSocket** to a **React dashboard**, which shows counters, charts, a world map of source IPs, and a searchable flow log table.
 
@@ -61,7 +61,6 @@ A second, independent channel logs every **HTTP request** that reaches the API (
 | DoS SlowHTTPTest | primary | Slow-body / slow-read HTTP DoS |
 | DoS Slowloris | primary | Slow-header HTTP DoS |
 | FTP-BruteForce | specialist | Password guessing on FTP |
-| Infiltration | primary | Activity from inside the network after a breach |
 | SQL Injection | primary | SQLi attack traffic |
 | SSH-Bruteforce | specialist | Password guessing on SSH |
 
@@ -250,7 +249,7 @@ GANShield_IDS/
 │   ├── Dockerfile, .dockerignore
 │   ├── .env.example           # Every setting worth changing, documented
 │   ├── model/
-│   │   ├── xgb_IDS_model.json # Primary XGBoost classifier (11 classes, 78 features, TableGAN-augmented)
+│   │   ├── xgb_IDS_model.json # Primary XGBoost classifier (10 classes, 78 features, TableGAN-augmented)
 │   │   ├── label_encoder.pkl  # Its LabelEncoder
 │   │   ├── metadata.json      # Training rows per class, parameters, feature order
 │   │   └── specialist/        # Original 15-class model + encoder, used for FTP/SSH only
@@ -343,7 +342,7 @@ A pure-Python re-implementation of CICFlowMeter:
 
 ### 6.8 `predictor.py`: the inference engine
 
-- Loads the **primary** model (`model/xgb_IDS_model.json` + `label_encoder.pkl`, 11 classes) and, if present, the **specialist** (`model/specialist/`, the original 15-class model).
+- Loads the **primary** model (`model/xgb_IDS_model.json` + `label_encoder.pkl`, 10 classes) and, if present, the **specialist** (`model/specialist/`, the original 15-class model).
 - `FEATURE_COLUMNS` fixes the order of the **78** features. Missing features default to `0.0`.
 - Every flow is classified by the primary model. If the specialist names one of `SPECIALIST_CLASSES` (FTP-BruteForce, SSH-Bruteforce) with at least `SPECIALIST_MIN_CONFIDENCE` (0.9), its verdict replaces the primary's. It never overrides with any other class. Across 2.35M non-SSH/FTP flows it fired 0.01% of the time (see ml/REPORT.md).
 - `predict()` and `predict_batch()` return `label`, `confidence` and `is_attack` (`label != "Benign"`); batch results also carry `suspicious` (an attack verdict below `SUSPICIOUS_CONFIDENCE`, 0.6 by default). The label stays the plain class name, so stats group confident and unsure hits together.
@@ -375,21 +374,22 @@ This re-ingests every CSV in a folder through the same pipeline. It is **not** n
 |---|---|---|
 | Algorithm | XGBoost (`XGBClassifier`), 300 trees, depth 8 | XGBoost, 150 rounds |
 | Training data | GANShield GAN project: streaming subset (10 attack classes), Friday-23-02 and Thursday-22-02 (Benign + web attacks), + TableGAN rows for the 5 scarce classes; 2.39M rows | All of CSE-CIC-IDS2018 (original training code not available) |
-| Classes | 11 (see Section 1) | 15; only FTP-BruteForce and SSH-Bruteforce are used |
+| Classes | 10 (see Section 1; Infiltration left out) | 15; only FTP-BruteForce and SSH-Bruteforce are used |
 | Files | `Backend/model/xgb_IDS_model.json`, `label_encoder.pkl`, `metadata.json` | `Backend/model/specialist/` |
 
 Both read the same 78 features in the order of `FEATURE_COLUMNS`. Confidence is the predicted class's probability.
 
 **How the primary model was chosen** (`ml/augment_benchmark.py`, full results in [ml/REPORT.md](ml/REPORT.md)). Six arms trained the same XGBoost on different data: real only, + CTGAN rows (150 and 300 epochs), + TableGAN rows (300 epochs), + random oversampling, + SMOTE. The main, leak-free test trains on Friday-23-02 and scores Thursday-22-02, a day the GANs never saw:
 
-| Arm | Web-attack F1 | Attack detection | Benign false alarms |
+| Arm (no Infiltration) | Web-attack F1 | Attack detection | Benign false alarms |
 |---|---|---|---|
-| Real only | 0.851 | 99.4% | 0.20% |
-| **TableGAN (deployed)** | **0.862** | **100%** | 0.20% |
-| CTGAN 150 epochs | 0.865 | 97.1% | 0.20% |
-| SMOTE | 0.847 | 100% | 0.24% |
+| Real only | 0.840 | 99.5% | 0.01% |
+| **TableGAN (deployed)** | **0.845** | **96.0%** | **0.00%** |
+| CTGAN 300 epochs | 0.852 | 94.9% | 0.01% |
+| Random oversampling | 0.855 | 99.6% | 0.02% |
+| SMOTE | 0.843 | 100% | 0.05% |
 
-Two findings mattered most: training with ~1M Benign rows (not 50k) cut false alarms on a new day from 16% to 0.2%, mostly by stopping Benign being called Infiltration; and the GAN gain is real but modest. On the same Thursday test the original model scored web-attack F1 0.756 with 72.9% detection.
+What mattered most: (1) training with ~1M Benign rows (not 50k) cut false alarms on a new day from 16% to 0.2%; (2) dropping CSE-CIC-IDS2018's Infiltration class, whose flows are mostly normal traffic, removed the rest: with it, 14 of 80 normal loopback requests were flagged as Infiltration; without it, all 187 in a live capture were Benign (98.3% confidence). The GAN gain is modest; random oversampling scored slightly higher, but TableGAN was chosen for the project. On the same Thursday test the original model scored web-attack F1 0.756 with 72.9% detection.
 
 **The original model's labels.** It has 15 outputs, but the encoder shipped with it named only 12, so most attacks were shown under the wrong name. The correct order (the 15 CSE-CIC-IDS2018 labels, sorted) was inferred from the model and is re-checked by `ml/rebuild_encoder.py --check` in CI; its correct naming of real Thursday web attacks confirms it.
 

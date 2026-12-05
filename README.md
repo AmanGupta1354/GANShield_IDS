@@ -45,7 +45,7 @@ This is deliberately a **network-flow-level** capture rather than a TLS-terminat
 - 📊 **Analytics Dashboard** with real-time charts (Recharts)
 - 🌐 **Landing Page** with hero section, feature grid, social proof & footer
 - 💫 **Micro-animations** — Spinning Shield, Glowing Effects, Display Cards, Text Scramble
-- 🤖 **XGBoost ML Model** trained on CICIDS2018 dataset (12 attack classes)
+- 🤖 **XGBoost ML Model** trained on CSE-CIC-IDS2018 (11 attack classes, TableGAN-augmented)
 - 🔴 **Live Network Detection** via Scapy → pure-Python pcap_to_csv → FastAPI WebSocket
 - 🗄️ **Persistent Logging & Storage Optimization** — All flows saved to SQLite; CSVs/PCAPs auto-rotated (maintaining last 5) & auto-archived on attack
 - 🎛️ **Capture Control API** — Start/stop packet capture directly from the dashboard
@@ -133,7 +133,7 @@ GANShield-IDS/
 │   ├── tests/                       # pytest suite (pipeline, config, capture, API)
 │   ├── requirements.txt
 │   └── model/
-│       ├── xgb_IDS_model.json       # Primary XGBoost model (11 classes, TableGAN-augmented)
+│       ├── xgb_IDS_model.json       # Primary XGBoost model (10 classes, TableGAN-augmented)
 │       ├── label_encoder.pkl        # Its LabelEncoder
 │       ├── metadata.json            # Training rows per class, parameters, feature order
 │       └── specialist/              # Original 15-class model, used for FTP/SSH only
@@ -205,7 +205,9 @@ it is not required for the live pipeline.
 Two XGBoost models: the **primary** (trained on the GANShield GAN project's
 CSE-CIC-IDS2018 data with TableGAN augmentation) decides every verdict; the
 **specialist** (the original model) only adds FTP/SSH brute force. Metrics and
-how the model was chosen: [ml/REPORT.md](ml/REPORT.md).
+how the model was chosen: [ml/REPORT.md](ml/REPORT.md). The dataset's noisy
+Infiltration class is left out: its flows are mostly normal traffic and caused
+false alarms on live traffic.
 
 | Class | Detected by | Description |
 |---|---|---|
@@ -219,7 +221,6 @@ how the model was chosen: [ml/REPORT.md](ml/REPORT.md).
 | DoS SlowHTTPTest | primary | Slow-body / slow-read HTTP DoS |
 | DoS Slowloris | primary | Slow-header HTTP DoS |
 | FTP-BruteForce | specialist | Password guessing on FTP |
-| Infiltration | primary | Activity from inside the network after a breach |
 | SQL Injection | primary | SQLi attack traffic |
 | SSH-Bruteforce | specialist | Password guessing on SSH |
 

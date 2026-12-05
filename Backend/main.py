@@ -98,8 +98,16 @@ async def lifespan(app: FastAPI):
     check_secret_key(settings)
     init_db()
     logger.info("✅ Database initialized")
+    # The predictor loads at import time, before logging is configured, so
+    # its own messages are lost; report what loaded here instead.
     if predictor.is_ready:
-        logger.info("✅ ML model loaded")
+        logger.info(f"✅ ML model loaded — {len(predictor.encoder.classes_)} classes")
+        if predictor.specialist is not None:
+            logger.info(f"✅ Specialist model loaded for {settings.SPECIALIST_CLASSES}")
+        elif settings.SPECIALIST_CLASSES:
+            logger.warning(
+                f"⚠️  Specialist model not loaded — {settings.SPECIALIST_CLASSES} won't be detected"
+            )
     else:
         logger.warning("⚠️  ML model not loaded — prediction endpoints will return 503")
 
