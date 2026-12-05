@@ -56,6 +56,14 @@ class Settings(BaseSettings):
     # They still count as attacks. 0 disables.
     SUSPICIOUS_CONFIDENCE: float = 0.6
 
+    # Browser origins allowed to call the API (add a deployed frontend's
+    # origin here, e.g. CORS_ORIGINS=["https://ids.example.org"] in .env).
+    CORS_ORIGINS: List[str] = [
+        "http://localhost:5173", "http://127.0.0.1:5173",
+        "http://localhost:3000", "http://127.0.0.1:3000",
+        "http://localhost:5174", "http://127.0.0.1:5174",
+    ]
+
     # Database
     DATABASE_URL: str = f"sqlite:///{BASE_DIR}/ganshield.db"
 
