@@ -69,7 +69,7 @@ This is deliberately a **network-flow-level** capture rather than a TLS-terminat
 | **Utilities** | clsx + tailwind-merge | `^2.1.1` / `^3.5.0` |
 | **ML Model** | XGBoost | `2.0.3` |
 | **Backend** | FastAPI + Uvicorn | `0.115.0` |
-| **Auth** | JWT (python-jose + passlib) | latest |
+| **Auth** | JWT (PyJWT + passlib/bcrypt) | latest |
 | **Database** | SQLite + SQLAlchemy | `2.0.30` |
 | **Packet Capture** | Scapy | `2.5.0` |
 | **Flow Export** | pcap_to_csv (Python) | CICIDS2018 |
@@ -399,7 +399,9 @@ SECRET_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(48))") docke
 
 Open http://localhost:8080 (API on :8000, SQLite kept in the `ganshield-data`
 volume). The frontend's API URL is baked in at build time: change the
-`VITE_API_URL` / `VITE_WS_URL` build args in `docker-compose.yml` and add the
+`VITE_API_URL` / `VITE_WS_URL` build args in `docker-compose.yml`, set the
+frontend container's `API_ORIGIN` / `WS_ORIGIN` to match (they feed the
+Content-Security-Policy nginx sends with security headers), and add the
 frontend's origin to `CORS_ORIGINS` when deploying elsewhere.
 
 **Geolocation:** the map uses ip-api.com by default. For offline,

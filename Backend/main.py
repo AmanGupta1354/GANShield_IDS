@@ -110,6 +110,8 @@ async def lifespan(app: FastAPI):
     logger.info(
         f"✅ Capture scoped to app traffic — filter: '{settings.CAPTURE_BPF_FILTER}'"
     )
+    if len(settings.SECRET_KEY.encode()) < 32:
+        logger.warning("⚠️  SECRET_KEY is shorter than 32 bytes; use a longer random key for HS256.")
     if settings.SECRET_KEY == DEFAULT_SECRET_KEY:
         logger.warning(
             "⚠️  Using the built-in development SECRET_KEY (allowed because "
@@ -202,10 +204,12 @@ async def _persist_request_log(record: dict):
 # headers instead of crashing through Starlette's error middleware
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
+    # Full details go to the server log only; echoing str(exc) to the client
+    # would leak paths, SQL or library internals.
     logger.error(f"Unhandled exception on {request.method} {request.url.path}:\n{traceback.format_exc()}")
     return JSONResponse(
         status_code=500,
-        content={"detail": f"Internal server error: {str(exc)}"},
+        content={"detail": "Internal server error"},
     )
 
 

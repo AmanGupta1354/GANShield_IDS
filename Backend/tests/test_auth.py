@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from jose import jwt
+import jwt
 
 from auth import create_access_token
 from config import settings

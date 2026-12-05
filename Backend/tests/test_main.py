@@ -144,3 +144,17 @@ def test_set_monitored_ports_validation_and_auth(client, auth_headers, monkeypat
     resp = client.put("/capture/ports", json={"ports": [9000]}, headers=auth_headers)
     assert resp.status_code == 409
     assert main.settings.MONITORED_PORTS == [8000]
+
+
+def test_unhandled_errors_do_not_leak_details(auth_headers, monkeypatch):
+    from fastapi.testclient import TestClient
+    import main
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("secret path C:/internal/db.sqlite")
+    monkeypatch.setattr(main.packet_capture, "get_interfaces", boom)
+    with TestClient(main.app, raise_server_exceptions=False) as c:
+        resp = c.get("/capture/status", headers=auth_headers)
+    assert resp.status_code == 500
+    assert resp.json() == {"detail": "Internal server error"}
+    assert "secret" not in resp.text
