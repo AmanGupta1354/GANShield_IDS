@@ -100,7 +100,9 @@ class PacketCapture:
             except Exception as exc:
                 self._consecutive_errors += 1
                 self.last_error = {
-                    "message": f"{type(exc).__name__}: {exc}",
+                    # Full exception text only in DEBUG; it stays in the server log.
+                    "message": f"{type(exc).__name__}: {exc}" if settings.DEBUG
+                    else f"{type(exc).__name__} (see server log)",
                     "at": datetime.utcnow().isoformat(),
                     "stopped": self._consecutive_errors >= 5,
                 }
