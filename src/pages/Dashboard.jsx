@@ -4,7 +4,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { useLiveDetection } from "../hooks/useLiveDetection";
 import { useIpGeolocation } from "../hooks/useIpGeolocation";
 import { resetBenignLogs } from "../services/api";
-import { fmtNum, fmtPct, fmtTime, na } from "@/lib/format";
+import { displayLabel, fmtNum, fmtPct, fmtTime, na } from "@/lib/format";
 import { RANGES, buildTraffic } from "@/lib/traffic";
 import ThreatWorldMap from "@/components/dashboard/ThreatWorldMap";
 import FlowLogsTable from "@/components/dashboard/FlowLogsTable";
@@ -234,7 +234,7 @@ export default function Dashboard() {
                       aria-pressed={range === key}
                       className={`rounded-md px-2.5 py-1 transition-colors ${range === key ? "bg-surface-2 text-ink" : "text-ink-muted hover:text-ink"}`}
                     >
-                      {r.label}
+                      {displayLabel(r)}
                     </button>
                   ))}
                 </div>
@@ -315,7 +315,7 @@ export default function Dashboard() {
                       >
                         <span className={`mt-1.5 h-2 w-2 shrink-0 ${ev.is_attack ? "bg-danger" : "bg-safe"}`} aria-hidden />
                         <span className="min-w-0 flex-1">
-                          <span className={`block truncate text-sm font-semibold ${ev.is_attack ? "text-danger" : ""}`}>{na(ev.label)}</span>
+                          <span className={`block truncate text-sm font-semibold ${ev.is_attack ? "text-danger" : ""}`}>{displayLabel(ev)}</span>
                           <span className="num block truncate text-sm text-ink-muted">
                             {na(ev.src_ip)}:{ev.src_port ?? "?"} to port {ev.dst_port ?? "?"}
                           </span>

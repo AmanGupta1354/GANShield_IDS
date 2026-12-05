@@ -5,6 +5,7 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { feature } from "topojson-client";
 import worldTopo from "world-atlas/countries-50m.json";
+import { displayLabel } from "@/lib/format";
 
 // Country outlines ship with the app, so the map works offline and never
 // depends on a third-party tile server (OpenStreetMap blocks some clients).
@@ -37,7 +38,7 @@ function MapTooltip({ log, geo, x, y }) {
   if (!log) return null;
   return (
     <div className="panel pointer-events-none fixed z-[10000] max-w-xs px-3 py-2.5 text-sm" style={{ left: x + 14, top: y + 14 }}>
-      <p className={`font-semibold ${log.is_attack ? "text-danger" : "text-safe"}`}>{log.label}</p>
+      <p className={`font-semibold ${log.is_attack ? "text-danger" : "text-safe"}`}>{displayLabel(log)}</p>
       <p className="mt-0.5 text-ink-muted">{geo?.label || "Local / private"}</p>
       <p className="num text-ink-muted">{log.src_ip} to {log.dst_ip || "N/A"}</p>
       <p className="num mt-1">{(log.confidence * 100).toFixed(1)}% confidence</p>

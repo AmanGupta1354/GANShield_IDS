@@ -322,7 +322,12 @@ def predict_single(
     if not predictor.is_ready:
         raise HTTPException(status_code=503, detail="ML model not loaded")
     label, confidence, is_attack = predictor.predict(features.model_dump())
-    return {"label": label, "confidence": confidence, "is_attack": is_attack}
+    return {
+        "label": label,
+        "confidence": confidence,
+        "is_attack": is_attack,
+        "suspicious": predictor.is_suspicious(confidence, is_attack),
+    }
 
 
 # ── Dashboard Stats ────────────────────────────────────────────────────────────
@@ -363,6 +368,7 @@ def get_stats(
             "id": log.id,
             "label": log.label,
             "confidence": log.confidence,
+            "suspicious": log.is_suspicious,
             "timestamp": log.timestamp.isoformat(),
             "src_ip": log.src_ip,
             "dst_ip": log.dst_ip,
@@ -428,6 +434,7 @@ def get_logs(
             "label": l.label,
             "confidence": l.confidence,
             "is_attack": l.is_attack,
+            "suspicious": l.is_suspicious,
             "timestamp": l.timestamp.isoformat(),
             "src_ip": l.src_ip,
             "dst_ip": l.dst_ip,

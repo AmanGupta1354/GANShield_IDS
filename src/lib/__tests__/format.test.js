@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fmtNum, fmtPct, na, parseTs } from "../format.js";
+import { displayLabel, fmtNum, fmtPct, na, parseTs } from "../format.js";
 
 const NOON_UTC = Date.UTC(2026, 11, 5, 12, 0, 0);
 
@@ -41,4 +41,11 @@ test("na falls back for empty values and applies the formatter otherwise", () =>
   assert.equal(na(""), "N/A");
   assert.equal(na(0), 0);
   assert.equal(na(0.25, fmtPct), "25.0%");
+});
+
+test("displayLabel marks suspicious verdicts and handles missing labels", () => {
+  assert.equal(displayLabel({ label: "Bot" }), "Bot");
+  assert.equal(displayLabel({ label: "Bot", suspicious: true }), "Suspicious (Bot)");
+  assert.equal(displayLabel({ label: "" }), "N/A");
+  assert.equal(displayLabel(null), "N/A");
 });
