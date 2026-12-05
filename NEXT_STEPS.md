@@ -104,7 +104,13 @@ Fraunces is the free fallback and looks fine. If you buy the GT Super web
 licence, put the `.woff2` files in `public/fonts/` and add a `url(...)` src
 to the `@font-face` rule at the top of `src/index.css`.
 
-### 2.6 Known limits (no action planned)
+### 2.6 Keep dependencies current
+`.github/workflows/audit.yml` runs `pip-audit` and `npm audit` every Monday
+and on dependency changes. When it fails, bump the flagged package, run the
+checks above and push. (Last cleared: Dec 2026, which moved FastAPI to
+0.165 / Starlette 1.10, pydantic to 2.14, and python-jose to PyJWT.)
+
+### 2.7 Known limits (no action planned)
 - Accounts: the first sign-up is the admin; later sign-ups need
   `INVITE_CODE` and are view-only. There's no UI to promote users; do it in
   SQLite (`UPDATE users SET is_admin = 1 WHERE email = '...'`).

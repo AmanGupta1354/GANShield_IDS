@@ -110,6 +110,8 @@ async def lifespan(app: FastAPI):
     logger.info(
         f"✅ Capture scoped to app traffic — filter: '{settings.CAPTURE_BPF_FILTER}'"
     )
+    if len(settings.SECRET_KEY.encode()) < 32:
+        logger.warning("⚠️  SECRET_KEY is shorter than 32 bytes; use a longer random key for HS256.")
     if settings.SECRET_KEY == DEFAULT_SECRET_KEY:
         logger.warning(
             "⚠️  Using the built-in development SECRET_KEY (allowed because "
