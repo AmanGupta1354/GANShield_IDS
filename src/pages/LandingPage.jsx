@@ -73,7 +73,7 @@ const LandingPage = () => {
       <section className="border-t border-line py-20">
         <div className="mx-auto max-w-[1200px] px-4 md:px-8">
           <div className="grid gap-4 md:grid-cols-[1fr_1fr] md:items-end">
-            <h2 className="display-narrow text-[2rem] sm:text-[2.5rem]">The 12 attacks it recognises</h2>
+            <h2 className="display-narrow text-[2rem] sm:text-[2.5rem]">The 11 attacks it recognises</h2>
             <p className="max-w-[32rem] text-ink-muted">
               Anything that does not look like one of these is reported as benign, with the model's confidence next to it.
             </p>

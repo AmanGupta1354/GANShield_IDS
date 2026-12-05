@@ -59,17 +59,23 @@ Re-run with `python ml/augment_benchmark.py --gan-dir <ganshield_gan_wip>`
   `ml/augment_benchmark.py --final tablegan_e300`, then set
   `SPECIALIST_CLASSES=[]` and drop `Backend/model/specialist/`.
 
-### 1.2 Split DDoS back into its tools (optional)
+### 1.2 Infiltration (left out on purpose)
+- CSE-CIC-IDS2018's Infiltration flows are mostly normal traffic; keeping
+  the class flagged 14 of 80 normal live requests. It would need cleaner
+  labels (or your own labelled captures) before it's worth adding back
+  (`ml/augment_benchmark.py` without `--drop-labels Infiltration`).
+
+### 1.3 Split DDoS back into its tools (optional)
 - The GAN project's data merges LOIC-HTTP, LOIC-UDP and HOIC into "DDoS".
   Keeping the raw labels in the streaming subset would restore them.
 
-### 1.3 Stronger GAN evidence (optional)
+### 1.4 Stronger GAN evidence (optional)
 - Only three classes have an unseen test day. A per-fold GAN refit
   (the GAN project's `compare_ids.py --protocols split`) would measure the
   other augmented classes leak-free; the GAN project's own run found
   +0.023 macro-F1 for XGBoost.
 
-### 1.4 Close the train/live domain gap
+### 1.5 Close the train/live domain gap
 - The model learned CSE-CIC-IDS2018's network, not yours, so live traffic can
   be mislabelled. Low-confidence attack calls are flagged as "Suspicious"
   (`SUSPICIOUS_CONFIDENCE`, default 0.6).
