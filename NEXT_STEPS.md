@@ -262,7 +262,10 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
   `public/fonts/` and add a `url(...)` src to the `@font-face` rule at the top
   of `src/index.css`. Otherwise leave it — Fraunces looks good.
 
-### 4.3 Dashboard data volume
+### 4.3 Dashboard data volume — ✅ Done
+- **Done:** `/logs?after_id=N` returns only newer rows (limit capped at
+  5000); the dashboard polls incrementally and merges into a 5000-row window,
+  doing a full reload only on first load and Refresh / Clear benign.
 - **What:** `useLiveDetection` polls `/logs?limit=5000` every 10 s and keeps all
   of it in memory; fine for a demo, heavy as the DB grows.
 - **How to start:** paginate the flow log, or cap/scroll it server-side; pairs

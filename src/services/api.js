@@ -62,8 +62,8 @@ export async function fetchStats() {
   return handleResponse(res);
 }
 
-export async function fetchLogs(limit = 100, attackOnly = false) {
-  const params = new URLSearchParams({ limit, attack_only: attackOnly });
+export async function fetchLogs(limit = 100, attackOnly = false, afterId = 0) {
+  const params = new URLSearchParams({ limit, attack_only: attackOnly, after_id: afterId });
   const res = await fetch(`${BASE_URL}/logs?${params}`, { headers: authHeaders() });
   return handleResponse(res);
 }
