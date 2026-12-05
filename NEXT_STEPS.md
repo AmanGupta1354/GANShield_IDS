@@ -223,13 +223,18 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
 - **How to start:** expose the last capture error in `/capture/status` and show
   it in the status line.
 
-### 3.2 WebSocket auth and backpressure
+### 3.2 WebSocket auth and backpressure — ✅ Done
+- **Done:** clients must send `{"type":"auth","token":…}` first (closed
+  with 1008 otherwise); each client has a bounded queue that drops its oldest
+  messages, so a slow client can't stall the broadcast.
 - **What:** `/ws/live` is unauthenticated and broadcasts to everyone; under a
   heavy flood the broadcast loop can fall behind.
 - **How to start:** require a token on connect; drop/coalesce messages when a
   client is slow.
 
-### 3.3 Config hardening
+### 3.3 Config hardening — CORS ✅ done
+- **Done:** origins come from `CORS_ORIGINS` in settings. Still open:
+  changing monitored ports without a restart.
 - **What:** CORS origins are hardcoded in `main.py`; `MONITORED_PORTS` and the
   capture interface are only settable via `.env`/restart.
 - **How to start:** move CORS origins to settings; consider a settings endpoint

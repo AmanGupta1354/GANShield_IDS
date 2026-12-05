@@ -12,5 +12,5 @@ def test_repeated_sniff_errors_stop_capture_and_record_reason(monkeypatch):
     cap._capture_loop()
 
     assert cap.running is False
-    assert cap.last_error["message"] == "OSError: adapter vanished"
+    assert cap.last_error["message"] == "OSError (see server log)"
     assert cap.last_error["stopped"] is True

@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import time
 import traceback
@@ -25,7 +26,7 @@ from models import (
 from geo import lookup_ip, lookup_ips
 from auth import (
     hash_password, authenticate_user, create_access_token,
-    get_current_user, get_user_by_email,
+    get_current_user, get_user_by_email, user_from_token,
 )
 from predictor import predictor
 from pipeline import pipeline
@@ -39,26 +40,50 @@ logger = logging.getLogger(__name__)
 # ── WebSocket Connection Manager ───────────────────────────────────────────────
 
 class ConnectionManager:
-    def __init__(self):
-        self.active: List[WebSocket] = []
+    """Fans broadcasts out to authenticated WebSocket clients.
 
-    async def connect(self, ws: WebSocket):
-        await ws.accept()
-        self.active.append(ws)
+    Each client gets a bounded queue drained by its own sender task, so one
+    slow client can't stall the broadcast for everyone. When a client's
+    queue is full the oldest message is dropped (live counters catch up from
+    the dashboard's periodic REST poll)."""
+
+    QUEUE_SIZE = 200
+
+    def __init__(self):
+        self.active: dict = {}  # WebSocket -> (queue, sender task)
+
+    def register(self, ws: WebSocket):
+        queue: asyncio.Queue = asyncio.Queue(maxsize=self.QUEUE_SIZE)
+        task = asyncio.create_task(self._sender(ws, queue))
+        self.active[ws] = (queue, task)
 
     def disconnect(self, ws: WebSocket):
-        if ws in self.active:
-            self.active.remove(ws)
+        entry = self.active.pop(ws, None)
+        if entry:
+            entry[1].cancel()
 
     async def broadcast(self, data: dict):
-        dead = []
-        for ws in self.active:
-            try:
-                await ws.send_json(data)
-            except Exception:
-                dead.append(ws)
-        for ws in dead:
-            self.disconnect(ws)
+        for ws in list(self.active):
+            self.send_to(ws, data)
+
+    def send_to(self, ws: WebSocket, data: dict):
+        """Queue a message for one client; only its sender task writes."""
+        entry = self.active.get(ws)
+        if entry is None:
+            return
+        queue = entry[0]
+        if queue.full():
+            queue.get_nowait()
+        queue.put_nowait(data)
+
+    async def _sender(self, ws: WebSocket, queue: asyncio.Queue):
+        try:
+            while True:
+                await ws.send_json(await queue.get())
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            self.active.pop(ws, None)
 
 
 manager = ConnectionManager()
@@ -104,14 +129,7 @@ app = FastAPI(title="GANShield IDS API", version="1.0.0", lifespan=lifespan)
 # are present on every response including 4xx/5xx
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:5174",
-        "http://127.0.0.1:5174",
-    ],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -488,20 +506,44 @@ def capture_status(current_user: User = Depends(get_current_user)):
 
 # ── WebSocket ──────────────────────────────────────────────────────────────────
 
+WS_AUTH_TIMEOUT_S = 5
+WS_POLICY_VIOLATION = 1008
+
+
 @app.websocket("/ws/live")
 async def websocket_live(websocket: WebSocket):
-    await manager.connect(websocket)
-    logger.info(f"WebSocket connected: {websocket.client}")
+    """Clients must send {"type": "auth", "token": "<JWT>"} as their first
+    message (browsers can't set headers on a WebSocket, and a token in the
+    URL would end up in access logs). Only then do they receive broadcasts."""
+    await websocket.accept()
     try:
+        first = await asyncio.wait_for(websocket.receive_text(), WS_AUTH_TIMEOUT_S)
+        msg = json.loads(first)
+        token = msg.get("token") if isinstance(msg, dict) and msg.get("type") == "auth" else None
+    except (asyncio.TimeoutError, ValueError, WebSocketDisconnect):
+        token = None
+    db = SessionLocal()
+    try:
+        user = await asyncio.to_thread(user_from_token, db, token)
+    finally:
+        db.close()
+    if user is None:
+        await websocket.close(code=WS_POLICY_VIOLATION, reason="Authentication required")
+        return
+
+    manager.register(websocket)
+    logger.info(f"WebSocket connected: {websocket.client} ({user.email})")
+    try:
+        manager.send_to(websocket, {"type": "auth_ok"})
         while True:
             data = await websocket.receive_text()
             if data == "ping":
-                await websocket.send_json({"type": "pong"})
+                manager.send_to(websocket, {"type": "pong"})
     except WebSocketDisconnect:
-        manager.disconnect(websocket)
         logger.info("WebSocket disconnected")
     except Exception as e:
         logger.error(f"WebSocket error: {e}")
+    finally:
         manager.disconnect(websocket)
 
 

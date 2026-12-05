@@ -101,3 +101,10 @@ def test_live_batch_ingests_with_auth(client, auth_headers, zero_features):
     )
     assert resp.status_code == 200
     assert resp.json()["processed"] == 3
+
+
+def test_cors_allows_configured_origin_only(client):
+    ok = client.get("/health", headers={"Origin": "http://localhost:5173"})
+    assert ok.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    bad = client.get("/health", headers={"Origin": "http://evil.example"})
+    assert "access-control-allow-origin" not in bad.headers
