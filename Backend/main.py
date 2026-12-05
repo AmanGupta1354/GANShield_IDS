@@ -482,6 +482,7 @@ def capture_status(current_user: User = Depends(get_current_user)):
         "available_interfaces": packet_capture.get_interfaces(),
         "bpf_filter": packet_capture.bpf_filter,
         "monitored_ports": settings.MONITORED_PORTS,
+        "last_error": packet_capture.last_error,
     }
 
 

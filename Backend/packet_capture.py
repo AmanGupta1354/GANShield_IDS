@@ -64,6 +64,7 @@ class PacketCapture:
         self.packets = []
         self.lock = threading.Lock()
         self._consecutive_errors = 0
+        self.last_error = None  # {"message", "at", "stopped"} for /capture/status
         Path(settings.CAPTURE_PCAP_DIR).mkdir(parents=True, exist_ok=True)
 
     def _packet_handler(self, pkt):
@@ -96,8 +97,13 @@ class PacketCapture:
                     stop_filter=lambda p: not self.running,
                 )
                 self._consecutive_errors = 0
-            except Exception:
+            except Exception as exc:
                 self._consecutive_errors += 1
+                self.last_error = {
+                    "message": f"{type(exc).__name__}: {exc}",
+                    "at": datetime.utcnow().isoformat(),
+                    "stopped": self._consecutive_errors >= 5,
+                }
                 logger.exception(
                     "Packet capture error on interface %s (attempt %d)",
                     self.interface, self._consecutive_errors,
@@ -122,6 +128,7 @@ class PacketCapture:
             )
         self.running = True
         self._consecutive_errors = 0
+        self.last_error = None
         self.thread = threading.Thread(target=self._capture_loop, daemon=True)
         self.thread.start()
         logger.info(

@@ -69,6 +69,7 @@ def test_capture_status_reports_bpf_filter(client, auth_headers):
     body = resp.json()
     assert "bpf_filter" in body
     assert "tcp port" in body["bpf_filter"]
+    assert "last_error" in body
 
 
 def test_requests_log_records_http_traffic(client, auth_headers):

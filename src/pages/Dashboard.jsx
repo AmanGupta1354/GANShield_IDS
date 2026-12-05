@@ -115,6 +115,7 @@ export default function Dashboard() {
   const ifaceName = (captureStatus?.interface || "Loopback").toLowerCase().includes("loopback")
     ? "Loopback"
     : captureStatus.interface;
+  const captureError = captureStatus?.last_error;
   const scope = `${captureStatus?.bpf_filter || "tcp port 8000"} on ${ifaceName}`;
 
   return (
@@ -143,6 +144,13 @@ export default function Dashboard() {
               <StatusDot on={isCapturing} label={isCapturing ? `Capturing ${scope}` : `Capture stopped (${scope})`} />
               <StatusDot on={wsStatus === "connected"} label={wsStatus === "connected" ? "Live stream connected" : `Live stream ${wsStatus}`} />
             </div>
+            {captureError && (
+              <p role="alert" className="mt-2 flex items-center gap-1.5 text-sm text-danger">
+                <AlertTriangle size={14} aria-hidden />
+                {captureError.stopped ? "Capture stopped after repeated errors: " : "Last capture error: "}
+                {captureError.message}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
