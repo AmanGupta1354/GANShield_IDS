@@ -31,6 +31,7 @@ FEATURE_COLUMNS = [
 ]
 
 BENIGN_LABEL = "Benign"
+SUSPICIOUS_PREFIX = "Suspicious ("
 
 
 class IDSPredictor:
@@ -104,8 +105,16 @@ class IDSPredictor:
         confidence = float(proba[pred_class])
 
         label, is_attack = self._decode(pred_class)
+        label = self._qualify(label, confidence, is_attack)
 
         return label, confidence, is_attack
+
+    @staticmethod
+    def _qualify(label: str, confidence: float, is_attack: bool) -> str:
+        """Soften low-confidence attack calls to "Suspicious (<label>)"."""
+        if is_attack and confidence < settings.SUSPICIOUS_CONFIDENCE:
+            return f"{SUSPICIOUS_PREFIX}{label})"
+        return label
 
     def _decode(self, pred_class: int) -> Tuple[str, bool]:
         """Map a model class index to (label, is_attack).
@@ -149,6 +158,7 @@ class IDSPredictor:
             pred_class = int(pred_class)
             confidence = float(probas[i][pred_class])
             label, is_attack = self._decode(pred_class)
+            label = self._qualify(label, confidence, is_attack)
             results.append({"label": label, "confidence": confidence, "is_attack": is_attack})
             
         return results
