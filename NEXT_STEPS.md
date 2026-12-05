@@ -188,9 +188,12 @@ Work on a branch, not `main`. If Vite shows "Outdated Optimize Dep", delete
   add `"test": "vitest"` to `package.json`, and write a few `*.test.js` for the
   helpers before touching components.
 
-### 2.2 Grow backend coverage — partly done
-- **Done:** `test_geo.py`, `test_retention.py`, `test_predictor.py`, auth on
-  ingest routes. Still open: `resolve_interface`, pcap rotation, expired tokens.
+### 2.2 Grow backend coverage — ✅ Done
+- **Done:** `test_geo.py`, `test_retention.py`, `test_predictor.py`,
+  `test_packet_capture.py` (`resolve_interface`), `test_pcap_watcher.py`
+  (rotation, attack archival, conversion errors) and `test_auth.py` (expired,
+  forged, subject-less and unknown-user tokens, wrong password, >72-byte
+  passwords). 76 backend tests.
 - **What:** 19 tests exist (good), but gaps remain: `geo.py` (private-IP
   detection, API fallback), `packet_capture.resolve_interface`, the file
   rotation/archival in `pcap_watcher.py`, and auth edge cases (expired token,
