@@ -366,7 +366,8 @@ python train.py         # Retrain from scratch (if needed)
 | `GET` | `/requests/logs` | ✅ | Application-layer HTTP request log |
 | `POST` | `/capture/start` | ✅ | Start port-scoped Scapy capture + pipeline |
 | `POST` | `/capture/stop` | ✅ | Stop capture pipeline |
-| `GET` | `/capture/status` | ✅ | Capture status, BPF filter, monitored ports |
+| `GET` | `/capture/status` | ✅ | Capture status, BPF filter, monitored ports, last error |
+| `PUT` | `/capture/ports` | ✅ | Change monitored ports (capture must be stopped) |
 | `WS` | `/ws/live` | ✅ | Real-time prediction + request-log stream (send `{"type":"auth","token":…}` first) |
 | `GET` | `/health` | ❌ | Server + model health check |
 
