@@ -1,4 +1,4 @@
-"""Rebuild Backend/model/label_encoder.pkl for the bundled model.
+"""Rebuild the label encoder for the original model (Backend/model/specialist/).
 
 The bundled xgb_IDS_model.json has 15 output classes, but the encoder that
 shipped with it named only 12 (and included SFTP-BruteForce, which is not a
@@ -24,7 +24,8 @@ import numpy as np
 import xgboost as xgb
 from sklearn.preprocessing import LabelEncoder
 
-MODEL_DIR = Path(__file__).resolve().parent.parent / "Backend" / "model"
+# The original model now serves as the SSH/FTP specialist.
+MODEL_DIR = Path(__file__).resolve().parent.parent / "Backend" / "model" / "specialist"
 
 CIC_IDS2018_LABELS = [
     "Benign", "Bot", "Brute Force -Web", "Brute Force -XSS",
