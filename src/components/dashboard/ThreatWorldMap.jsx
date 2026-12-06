@@ -51,7 +51,7 @@ function MapController({ selectedLog, defaultCenter, defaultZoom }) {
   const map = useMap();
 
   useEffect(() => {
-    if (selectedLog?.srcGeo?.lat != null && !selectedLog.srcGeo.is_private) {
+    if (selectedLog?.srcGeo?.lat != null && selectedLog.srcGeo.lon != null) {
       map.flyTo([selectedLog.srcGeo.lat, selectedLog.srcGeo.lon], Math.max(map.getZoom(), 4), {
         animate: true,
         duration: 1.5,
@@ -96,9 +96,10 @@ export default function ThreatWorldMap({
     () =>
       logs.filter(
         (log) =>
+          // Private addresses only carry coordinates when the backend
+          // places them at the configured site (SITE_LAT / SITE_LON).
           log.srcGeo?.lat != null &&
-          log.srcGeo?.lon != null &&
-          !log.srcGeo?.is_private
+          log.srcGeo?.lon != null
       ),
     [logs]
   );
@@ -122,8 +123,7 @@ export default function ThreatWorldMap({
       src?.lon != null &&
       dst?.lat != null &&
       dst?.lon != null &&
-      !src.is_private &&
-      !dst.is_private
+      (src.lat !== dst.lat || src.lon !== dst.lon)
     ) {
       return [
         [src.lat, src.lon],
