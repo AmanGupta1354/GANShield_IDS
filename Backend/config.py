@@ -1,6 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 BASE_DIR = Path(__file__).parent
 DEFAULT_SECRET_KEY = "ganshield-super-secret-key-change-in-prod"
@@ -82,6 +82,17 @@ class Settings(BaseSettings):
     #   "none"    no lookups; public IPs show as "Unknown"
     GEO_PROVIDER: str = "ip-api"
     GEOIP_DB_PATH: str = ""
+
+    # Where this IDS is installed. When SITE_LAT and SITE_LON are set,
+    # private, loopback and LAN addresses (which no geolocation service can
+    # place) are shown on the map at this site, labelled "<SITE_NAME> (local
+    # network)", instead of being left off it.
+    SITE_NAME: str = ""
+    SITE_CITY: str = ""
+    SITE_COUNTRY: str = ""
+    SITE_COUNTRY_CODE: str = ""
+    SITE_LAT: Optional[float] = None
+    SITE_LON: Optional[float] = None
 
     # Browser origins allowed to call the API (add a deployed frontend's
     # origin here, e.g. CORS_ORIGINS=["https://ids.example.org"] in .env).

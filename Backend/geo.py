@@ -77,10 +77,24 @@ def _lookup_maxmind(ip: str) -> Optional[Dict[str, Any]]:
 _PROVIDERS = {"ip-api": _lookup_ip_api, "maxmind": _lookup_maxmind}
 
 
+def _site_result(ip: str) -> Optional[Dict[str, Any]]:
+    """Place a private/local address at the configured site, if there is one."""
+    if settings.SITE_LAT is None or settings.SITE_LON is None:
+        return None
+    name = settings.SITE_NAME or _place_label(settings.SITE_CITY, settings.SITE_COUNTRY)
+    return _result(
+        ip, True, f"{name} (local network)", country=settings.SITE_COUNTRY or None,
+        country_code=settings.SITE_COUNTRY_CODE or None, city=settings.SITE_CITY or None,
+        lat=settings.SITE_LAT, lon=settings.SITE_LON, is_site=True,
+    )
+
+
 @lru_cache(maxsize=1024)
 def lookup_ip(ip: str) -> Dict[str, Any]:
     ip = (ip or "").strip()
     if not ip or is_private_ip(ip):
+        if ip and (site := _site_result(ip)):
+            return site
         return _result(ip or "unknown", True, "Local / Private")
 
     provider = _PROVIDERS.get(settings.GEO_PROVIDER.lower())

@@ -4,7 +4,10 @@ import geo
 
 
 @pytest.fixture(autouse=True)
-def _clear_cache():
+def _clear_cache(monkeypatch):
+    # Start every test with no site configured, whatever Backend/.env says.
+    monkeypatch.setattr(geo.settings, "SITE_LAT", None)
+    monkeypatch.setattr(geo.settings, "SITE_LON", None)
     geo.lookup_ip.cache_clear()
     yield
     geo.lookup_ip.cache_clear()
@@ -147,3 +150,42 @@ def test_maxmind_without_db_path_falls_back_to_unknown(monkeypatch):
     monkeypatch.setattr(geo.settings, "GEO_PROVIDER", "maxmind")
     monkeypatch.setattr(geo.settings, "GEOIP_DB_PATH", "")
     assert geo.lookup_ip("1.1.1.1")["label"] == "Unknown"
+
+
+def _set_site(monkeypatch, lat=19.1075, lon=72.8373):
+    monkeypatch.setattr(geo.settings, "SITE_NAME", "Test College")
+    monkeypatch.setattr(geo.settings, "SITE_CITY", "Mumbai")
+    monkeypatch.setattr(geo.settings, "SITE_COUNTRY", "India")
+    monkeypatch.setattr(geo.settings, "SITE_COUNTRY_CODE", "IN")
+    monkeypatch.setattr(geo.settings, "SITE_LAT", lat)
+    monkeypatch.setattr(geo.settings, "SITE_LON", lon)
+
+
+@pytest.mark.parametrize("ip", ["127.0.0.1", "192.168.50.12", "10.0.0.4"])
+def test_private_ip_placed_at_site(monkeypatch, ip):
+    _set_site(monkeypatch)
+    monkeypatch.setattr(geo.requests, "get", _fail_if_called)
+    result = geo.lookup_ip(ip)
+    assert result["is_private"] is True
+    assert result["is_site"] is True
+    assert (result["lat"], result["lon"]) == (19.1075, 72.8373)
+    assert result["label"] == "Test College (local network)"
+    assert result["country_code"] == "IN"
+
+
+def test_site_needs_both_coordinates(monkeypatch):
+    _set_site(monkeypatch, lon=None)
+    result = geo.lookup_ip("192.168.1.5")
+    assert result["lat"] is None
+    assert result["label"] == "Local / Private"
+
+
+def test_site_does_not_change_public_lookups(monkeypatch):
+    _set_site(monkeypatch)
+    monkeypatch.setattr(geo.requests, "get", lambda *a, **k: _Resp({
+        "status": "success", "country": "Australia", "countryCode": "AU",
+        "regionName": "Queensland", "city": "Brisbane", "lat": -27.4, "lon": 153.0,
+    }))
+    result = geo.lookup_ip("1.1.1.1")
+    assert result["label"] == "Brisbane, Australia"
+    assert "is_site" not in result
