@@ -157,12 +157,17 @@ class PacketCapture:
             if is_loopback:
                 name = "Loopback"
             else:
-                name = getattr(info, "network_name", None) or raw_name
+                # Newer Scapy builds put the \Device\NPF_{...} path in
+                # network_name; fall back to the friendly name ("Wi-Fi").
+                name = getattr(info, "network_name", None) or ""
+                if not name or name.startswith("\\Device"):
+                    name = raw_name
                 if name.startswith("\\Device"):
                     continue
             if name in seen:
                 continue
-            if ip and ip != "0.0.0.0":
+            # 169.254.x.x = no network (disconnected adapter), nothing to capture.
+            if ip and ip != "0.0.0.0" and not ip.startswith("169.254."):
                 result.append(f"{name} ({ip})")
                 seen.add(name)
         return result

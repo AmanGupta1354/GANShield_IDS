@@ -90,6 +90,15 @@ def _convert_pcap(pcap_path: str):
         return None
 
 
+def pending_pcaps(pcap_dir) -> list:
+    """PCAPs in pcap_dir that have no CSV in FLOW_OUTPUT_DIR yet."""
+    flow_dir = Path(settings.FLOW_OUTPUT_DIR)
+    return sorted(
+        p for p in Path(pcap_dir).glob("*.pcap")
+        if not (flow_dir / f"{p.stem}.csv").exists()
+    )
+
+
 class PcapHandler(FileSystemEventHandler):
     def __init__(self):
         self._seen: set = set()
@@ -136,8 +145,10 @@ class PcapWatcherService:
         self._observer.start()
         self._running = True
         logger.info(f"[PcapWatcher] watching {watch_dir} for new PCAPs …")
-        # Convert any existing PCAPs on startup
-        for pcap in Path(watch_dir).glob("*.pcap"):
+        # Convert PCAPs left unprocessed (e.g. by a crash). The last few
+        # processed ones are kept on disk next to their CSV; skip those, or
+        # every start would ingest them again as duplicate flows.
+        for pcap in pending_pcaps(watch_dir):
             t = threading.Thread(target=_convert_pcap, args=(str(pcap),), daemon=True)
             t.start()
 

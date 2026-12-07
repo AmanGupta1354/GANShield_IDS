@@ -49,3 +49,18 @@ def test_empty_falls_back_to_configured_default(fake_ifaces, monkeypatch):
     monkeypatch.setattr(packet_capture.settings, "CAPTURE_INTERFACE", "Ethernet")
     assert resolve_interface("") == r"\Device\NPF_{BBBB}"
     assert resolve_interface(None) == r"\Device\NPF_{BBBB}"
+
+
+def test_interface_list_uses_friendly_name_when_network_name_is_a_device_path(monkeypatch):
+    # Newer Scapy on Windows puts the \Device\NPF_{...} path in network_name.
+    monkeypatch.setattr(packet_capture, "IFACES", {
+        r"\Device\NPF_Loopback": SimpleNamespace(
+            name="Loopback Pseudo-Interface 1", network_name=r"\Device\NPF_Loopback", ip="127.0.0.1"),
+        r"\Device\NPF_{AAAA}": SimpleNamespace(
+            name="Wi-Fi", network_name=r"\Device\NPF_{AAAA}", ip="192.168.1.34"),
+        r"\Device\NPF_{BBBB}": SimpleNamespace(
+            name="Ethernet", network_name=r"\Device\NPF_{BBBB}", ip="169.254.136.133"),
+    })
+    names = packet_capture.PacketCapture().get_interfaces()
+    assert names == ["Loopback (127.0.0.1)", "Wi-Fi (192.168.1.34)"]
+    assert resolve_interface(names[1]) == r"\Device\NPF_{AAAA}"
