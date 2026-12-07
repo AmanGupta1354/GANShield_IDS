@@ -83,13 +83,13 @@ cd Backend
 ```
 
 ```powershell
-python -m uvicorn main:app --host 127.0.0.1 --port 8000
+python -m uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 
 **Terminal 2: frontend (Vite + React, port 5173)**, from the repo root:
 
 ```powershell
-npm run dev
+npx vite dev -- --host 0.0.0.0
 ```
 
 Then open **http://localhost:5173**, click **Create account**, and sign up. **The first account on a new database becomes the admin.** Later sign-ups need an invite code (see [Section 12](#12-configuration)) and are view-only. On the dashboard, click **Start capture** to begin live detection.
