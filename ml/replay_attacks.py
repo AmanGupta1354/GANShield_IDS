@@ -123,7 +123,8 @@ def main() -> None:
     ap.add_argument("--benign", type=int, default=100, help="benign flows")
     ap.add_argument("--batch-size", type=int, default=15, help="flows per request")
     ap.add_argument("--interval", type=float, default=3.0, help="seconds between requests")
-    ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--seed", type=int, default=None,
+                    help="sample seed (default: a new random sample every run)")
     ap.add_argument("--purge", action="store_true", help="delete previously replayed flows and exit")
     ap.add_argument("--db", type=Path, default=BACKEND_DIR / "ganshield.db")
     args = ap.parse_args()
@@ -136,6 +137,9 @@ def main() -> None:
     password = args.password or getpass.getpass("Admin password: ")
     token = login(args.api, email, password)
 
+    if args.seed is None:
+        args.seed = random.randrange(1_000_000)
+    print(f"Sample seed {args.seed} (rerun with --seed {args.seed} to send the same flows)")
     df = load_samples(args.data_dir, args.per_class, args.benign, args.seed)
     payloads, attacker_ip = to_payloads(df, args.seed)
     print("\nLab attacker addresses:")
