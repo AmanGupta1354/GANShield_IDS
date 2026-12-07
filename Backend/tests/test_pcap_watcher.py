@@ -92,3 +92,14 @@ def test_convert_pcap_returns_none_on_error(dirs, monkeypatch):
         raise OSError("corrupt pcap")
     monkeypatch.setattr(pcap_watcher, "pcap_to_flows", boom)
     assert pcap_watcher._convert_pcap(str(pcap_dir / "bad.pcap")) is None
+
+
+def test_start_skips_pcaps_that_were_already_processed(dirs):
+    # The kept pcap/csv pairs must not be ingested again on every capture start.
+    flow_dir, pcap_dir, _ = dirs
+    _make_pairs(flow_dir, pcap_dir, 3)
+    (pcap_dir / "capture_20261205_130000.pcap").write_bytes(b"x")  # never converted
+
+    pending = pcap_watcher.pending_pcaps(pcap_dir)
+
+    assert [p.name for p in pending] == ["capture_20261205_130000.pcap"]
